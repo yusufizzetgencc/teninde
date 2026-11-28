@@ -46,3 +46,6 @@ app-example
 # Derleme çıktıları
 *.ipa
 ios-build.log
+
+# Xcode arşiv/dışa aktarma çıktıları (TestFlight)
+/build

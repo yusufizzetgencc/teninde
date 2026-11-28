@@ -32,6 +32,10 @@ interface SubscriptionContextType {
 // Geliştirici test anahtarı. __DEV__ dışında (App Store / TestFlight sürümü) hiçbir etkisi yoktur.
 const DEV_PREMIUM_KEY = '@teninde_dev_premium';
 
+// Gösterim (demo) anahtarı: yalnızca yerel .env'de EXPO_PUBLIC_DEMO_PREMIUM=1 varken tüm Premium
+// özellikleri açar. .env depoya girmez; App Store derlemesinden önce bu satır .env'den silinmeli.
+const DEMO_PREMIUM = process.env.EXPO_PUBLIC_DEMO_PREMIUM === '1';
+
 const SubscriptionContext = createContext<SubscriptionContextType | undefined>(undefined);
 
 export function SubscriptionProvider({ children }: { children: React.ReactNode }) {
@@ -132,7 +136,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
 
   return (
     <SubscriptionContext.Provider
-      value={{ isPremium: isPremium || (__DEV__ && devPremium), isLoading, offerings, purchase, restore, refreshOfferings, offeringsStatus, devPremium, setDevPremium }}
+      value={{ isPremium: isPremium || DEMO_PREMIUM || (__DEV__ && devPremium), isLoading, offerings, purchase, restore, refreshOfferings, offeringsStatus, devPremium, setDevPremium }}
     >
       {children}
     </SubscriptionContext.Provider>
