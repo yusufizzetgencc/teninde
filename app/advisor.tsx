@@ -35,7 +35,7 @@ export default function AdvisorScreen() {
   const router = useRouter();
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const { parfumler, preferences, wardrobeParfums, sotdHistory, performanceLogs, zevk } = useApp();
+  const { parfumler, preferences, wardrobeParfums, sotdHistory, performanceLogs, zevk, rehberIsaretle } = useApp();
   const { isPremium, paywallVisible, setPaywallVisible } = usePremiumGate();
   const [mesajlar, setMesajlar] = useState<Mesaj[]>([]);
   const [metin, setMetin] = useState('');
@@ -56,6 +56,7 @@ export default function AdvisorScreen() {
     const q = soru.trim();
     if (!q || busy) return;
     if (!isPremium && kullanilan >= FREE_ADVISOR_COUNT) { setPaywallVisible(true); return; }
+    rehberIsaretle('danisman'); // başlangıç rehberi: ilk soru sorulunca adım tamamlanır
     hapticLight();
     setMetin('');
     setMesajlar(m => [...m, { id: `u${Date.now()}`, rol: 'kullanici', metin: q }]);

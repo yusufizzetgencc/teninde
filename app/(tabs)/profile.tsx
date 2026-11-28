@@ -3,6 +3,7 @@
  * ten profili · zevkiniz (netlik + sevdikleriniz + öğrenilenler) · tercihleriniz · kısa istatistik.
  * Bildirimler, üyelik, veri, destek ve yasal bağlantılar → sağ üstteki dişli: /settings
  */
+import { TabHint } from '@/components/TabHint';
 import { Button, Card, Chip, Divider, IconButton, IconName, ListRow, PageTitle, ProgressLine, Screen, Section, Stat, T } from '@/components/kit';
 import { ProfileCompletionCard } from '@/components/ProfileCompletion';
 import { QuestionSheet, SheetDeger } from '@/components/QuestionSheet';
@@ -64,6 +65,7 @@ export default function ProfileScreen() {
         subtitle={aura}
         right={<IconButton name="settings-outline" onPress={() => router.push('/settings')} accessibilityLabel="Ayarlar" />}
       />
+      <TabHint id="profil" />
 
       <SkinProfileCard
         ph={ph}

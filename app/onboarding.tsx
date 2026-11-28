@@ -29,7 +29,7 @@ export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const {
     parfumler, preferences, setPreference, toggleArrayPreference, setPHBilgiDurumu, setKullaniciPH,
-    currentStep, setCurrentStep, hesaplaPH, getRecommendations, setIsOnboardingComplete,
+    currentStep, setCurrentStep, hesaplaPH, getRecommendations, setIsOnboardingComplete, rehber,
   } = useApp();
 
   // Tamamlama modunda liste açılışta sabitlenir: aksi halde cevaplanan soru listeden düşer ve sıra kayar.
@@ -103,7 +103,8 @@ export default function OnboardingScreen() {
     setIsOnboardingComplete(true);
     // Yalnızca sayımlar/kategoriler; cevapların kendisi (isim vb.) gönderilmez
     track('onboarding_completed', { aile_sayisi: preferences.kokuTipleri?.length ?? 0, sevilen_sayisi: preferences.sevilenParfumler?.length ?? 0, ph_olculdu: preferences.phInfo?.biliyorMu === 'biliyorum' });
-    router.replace('/ad-loading');
+    // Başlangıç rehberinin tek zorunlu sorusu ("Parfümünüz var mı?"); daha önce cevaplandıysa doğrudan analize
+    router.replace(rehber.yol ? '/ad-loading' : '/baslangic');
   };
 
   const next = () => {

@@ -16,18 +16,20 @@ import { benzerParfumler } from '@/engine';
 import { usePremiumGate } from '@/hooks/use-premium-gate';
 import { Parfum } from '@/types';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 export default function SimilarScreen() {
   const router = useRouter();
   const c = useTheme();
   const params = useLocalSearchParams<{ id?: string }>();
-  const { parfumler, preferences, setPreference } = useApp();
+  const { parfumler, preferences, setPreference, rehberIsaretle } = useApp();
   const { isPremium, paywallVisible, setPaywallVisible } = usePremiumGate();
   const [base, setBase] = useState<Parfum | undefined>(() => parfumler.find(p => p.id === params.id));
   const [picking, setPicking] = useState(false);
 
+  // Başlangıç rehberi: "benzerini bul" adımı bir parfüm seçilince tamamlanır
+  useEffect(() => { if (base) rehberIsaretle('benzer'); }, [base, rehberIsaretle]);
   const similar = useMemo(() => (base ? benzerParfumler(base, parfumler, { limit: 10 }) : []), [base, parfumler]);
   const cheaper = useMemo(() => (base ? benzerParfumler(base, parfumler, { limit: 6, dahaUygun: true }) : []), [base, parfumler]);
 

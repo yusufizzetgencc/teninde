@@ -1047,3 +1047,57 @@ describe('Lab bildirimleri plandan ayrıdır', () => {
     expect(labBildirimPlani({ simdi, testler: test, katalog, ayar: { ...ayar, enabled: false } })).toHaveLength(0);
   });
 });
+
+// ---------------- Başlangıç rehberi (services/guidePlan) ----------------
+import { BOS_REHBER, kisisellikYuzdesi, rehberAdimlari, RehberGirdisi, rehberGorunur } from '../services/guidePlan';
+
+describe('başlangıç rehberi', () => {
+  const temel: RehberGirdisi = {
+    rehber: { ...BOS_REHBER, yol: 'var', baslangic: '2026-11-28' },
+    bugun: '2026-11-28', saat: 10,
+    dolapSayisi: 0, kayitSayisi: 0, bugunKayitVar: false, aksamKayitSayisi: 0, labSayisi: 0,
+    denenecekSayisi: 0, denenmisSayisi: 0,
+  };
+  const durum = (g: RehberGirdisi) => Object.fromEntries(rehberAdimlari(g).map(a => [a.id, a.durum]));
+
+  it('yol seçilmemişse tek adım "Parfümünüz var mı?" sorusudur', () => {
+    const a = rehberAdimlari({ ...temel, rehber: { ...BOS_REHBER } });
+    expect(a.map(x => x.id)).toEqual(['yol']);
+  });
+
+  it('iki yol farklı adımlar gösterir', () => {
+    expect(rehberAdimlari(temel).map(a => a.id)).toEqual(['dolap', 'kayit', 'lab', 'aksam']);
+    expect(rehberAdimlari({ ...temel, rehber: { ...temel.rehber, yol: 'yok' } }).map(a => a.id)).toEqual(['denenecek', 'magaza', 'benzer', 'danisman']);
+  });
+
+  it('zamana bağlı adımlar yapılamayacakken kilitlidir, sırayı tutmaz', () => {
+    expect(durum(temel)).toEqual({ dolap: 'sirada', kayit: 'bekliyor', lab: 'kilitli', aksam: 'kilitli' });
+    // Kayıt yapıldı, saat 10: Lab açılır, akşam hâlâ kilitli
+    const sabah = { ...temel, dolapSayisi: 3, kayitSayisi: 1, bugunKayitVar: true };
+    expect(durum(sabah)).toEqual({ dolap: 'tamam', kayit: 'tamam', lab: 'sirada', aksam: 'kilitli' });
+    // Akşam 18: değerlendirme açılır
+    expect(durum({ ...sabah, saat: 18, labSayisi: 1 })).toEqual({ dolap: 'tamam', kayit: 'tamam', lab: 'tamam', aksam: 'sirada' });
+  });
+
+  it('"Sonra" adımı yalnızca o gün için erteler, sıra bir sonrakine geçer', () => {
+    const g = { ...temel, rehber: { ...temel.rehber, ertelenen: { dolap: '2026-11-28' } } };
+    expect(durum(g)).toMatchObject({ dolap: 'ertelendi', kayit: 'sirada' });
+    expect(durum({ ...g, bugun: '2026-11-29' })).toMatchObject({ dolap: 'sirada' });
+  });
+
+  it('kart gizlenince, 14 gün dolunca ya da adımlar bitince kaybolur', () => {
+    const adim = rehberAdimlari(temel);
+    expect(rehberGorunur(temel.rehber, adim, '2026-11-28')).toBe(true);
+    expect(rehberGorunur({ ...temel.rehber, gizli: true }, adim, '2026-11-28')).toBe(false);
+    expect(rehberGorunur(temel.rehber, adim, '2026-12-12')).toBe(false);
+    const bitti = rehberAdimlari({ ...temel, saat: 18, dolapSayisi: 3, kayitSayisi: 1, bugunKayitVar: true, labSayisi: 1, aksamKayitSayisi: 1 });
+    expect(rehberGorunur(temel.rehber, bitti, '2026-11-28')).toBe(false);
+  });
+
+  it('kişisellik yüzdesi profil ve öğrenme güveniyle artar, 0–100 arasında kalır', () => {
+    expect(kisisellikYuzdesi(100, 0)).toBe(50);
+    expect(kisisellikYuzdesi(100, 0.5)).toBe(75);
+    expect(kisisellikYuzdesi(150, 2)).toBe(100);
+    expect(kisisellikYuzdesi(80, 0.2)).toBeGreaterThan(kisisellikYuzdesi(80, 0.1));
+  });
+});

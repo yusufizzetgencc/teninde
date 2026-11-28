@@ -1,5 +1,5 @@
 /**
- * TENİNDE — Sekmeler: Bugün · Keşfet · Koleksiyon · Profil
+ * TENİNDE — Sekmeler: Bugün · Keşfet · Tenindekiler (tüm araçlar) · Dolabım · Profil
  */
 import { HapticTab } from '@/components/haptic-tab';
 import { useTheme } from '@/components/kit';
@@ -13,7 +13,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 const TABS: { name: string; title: string; icon: keyof typeof Ionicons.glyphMap; active: keyof typeof Ionicons.glyphMap }[] = [
   { name: 'index', title: 'Bugün', icon: 'sunny-outline', active: 'sunny' },
   { name: 'parfums', title: 'Keşfet', icon: 'compass-outline', active: 'compass' },
-  { name: 'favorites', title: 'Koleksiyon', icon: 'albums-outline', active: 'albums' },
+  { name: 'tenindekiler', title: 'Tenindekiler', icon: 'water-outline', active: 'water' },
+  { name: 'favorites', title: 'Dolabım', icon: 'file-tray-stacked-outline', active: 'file-tray-stacked' },
   { name: 'profile', title: 'Profil', icon: 'person-outline', active: 'person' },
 ];
 

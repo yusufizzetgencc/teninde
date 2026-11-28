@@ -1,8 +1,9 @@
 /**
- * TENİNDE — Koleksiyon: Dolabım (sahip olunanlar) + favoriler + kullanıcı koleksiyonları
+ * TENİNDE — Dolabım sekmesi: sahip olunanlar + favoriler + kullanıcı listeleri
  * Görsel düzen: sekme → vitrin (raf + aile dağılımı + özet, components/collection/Showcase) → 2 sütunlu ızgara.
  * Listeler albüm kapağı gibi (üst üste üç şişe); her ızgara kesik çizgili bir "ekle" kutusuyla biter.
  */
+import { TabHint } from '@/components/TabHint';
 import { Button, EmptyState, IconButton, PageTitle, Screen, Segmented, T, useTheme } from '@/components/kit';
 import { Bottle, brandCaps, PerfumeRow } from '@/components/kit/perfume';
 import { Showcase } from '@/components/collection/Showcase';
@@ -97,8 +98,9 @@ export default function CollectionScreen() {
 
   return (
     <Screen>
-      <PageTitle title="Koleksiyon" />
-      <Segmented<Tab> value={tab} onChange={setTab} options={[{ value: 'dolap', label: `Dolabım · ${wardrobe.length}` }, { value: 'fav', label: `Favori · ${favorites.length}` }, { value: 'col', label: `Listeler · ${collections.length}` }]} />
+      <PageTitle title="Dolabım" />
+      <TabHint id="dolabim" />
+      <Segmented<Tab> value={tab} onChange={setTab} options={[{ value: 'dolap', label: `Parfümlerim · ${wardrobe.length}` }, { value: 'fav', label: `Favori · ${favorites.length}` }, { value: 'col', label: `Listeler · ${collections.length}` }]} />
       {vitrin.parfumler.length ? <Showcase baslik={vitrin.baslik} parfumler={vitrin.parfumler} ozet={vitrin.ozet} /> : null}
 
       {tab === 'dolap' ? (

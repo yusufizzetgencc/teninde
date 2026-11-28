@@ -4,6 +4,7 @@
  */
 
 import { clearWidget } from '@/services/widget';
+import { BOS_REHBER, RehberDurumu } from '@/services/guidePlan';
 import { toLocalDateKey } from '@/utils/date';
 import parfumData from '@/data/parfumler.json';
 import { AramaBaglami, etkinTercihler, gecenSaat, getEffectivePH, getPHAraligi, getRecommendationsPure, hesaplaParfumPHSkoruPure, hesaplaPHPure, kisiselModel, KisiselModel, seriGuncelle, zenginlestirParfum, ZevkBaglami, zevkBaglami } from '@/engine';
@@ -22,6 +23,8 @@ import {
   loadAllUserDataExtended,
   LearningState,
   loadLab,
+  loadGuide,
+  saveGuide,
   loadLearning,
   loadTodayPlan,
   loadWardrobe,
@@ -178,6 +181,15 @@ interface AppContextType {
   labGozlemEkle: (testId: string, seviye: LabSeviye, opts?: { saat?: number; baskasiFarkEtti?: boolean }) => Promise<void>;
   labBitir: (testId: string) => Promise<void>;
   labSil: (testId: string) => Promise<void>;
+
+  // ============ BAŞLANGIÇ REHBERİ ============
+  /** services/guidePlan; "gizli" yalnızca bellekte (oturumluk) */
+  rehber: RehberDurumu;
+  rehberGuncelle: (patch: Partial<RehberDurumu>) => void;
+  /** Başka ekranda yapılan bir rehber adımını işaretler (ör. 'benzer', 'danisman') */
+  rehberIsaretle: (adimId: string) => void;
+  /** Sekme ipucu bir kez görüldü/kapatıldı */
+  ipucuGoruldu: (id: string) => void;
 }
 
 const defaultPHInfo: UserPHInfo = {
@@ -267,6 +279,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [wardrobe, setWardrobe] = useState<WardrobeItem[]>([]);
   const [learning, setLearning] = useState<LearningState>({ gecilenler: [], reddedilen: [] });
   const [labTestleri, setLabTestleri] = useState<LabTesti[]>([]);
+  const [rehber, setRehber] = useState<RehberDurumu>(BOS_REHBER);
   
   const todaySotd = useMemo(() => {
     const today = toLocalDateKey();
@@ -308,6 +321,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setWardrobe(await loadWardrobe());
         setLearning(await loadLearning());
         setLabTestleri(await loadLab());
+        setRehber(await loadGuide());
 
         setIsDataLoaded(true);
       } catch (error) {
@@ -555,6 +569,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setLearning({ gecilenler: [], reddedilen: [] });
     setWardrobe([]);
     setLabTestleri([]);
+    setRehber(BOS_REHBER);
+  }, []);
+
+  // ============ BAŞLANGIÇ REHBERİ ============
+  const rehberGuncelle = useCallback((patch: Partial<RehberDurumu>) => {
+    setRehber(prev => {
+      const next = { ...prev, ...patch };
+      // İlk kez yol seçilince 14 günlük süre başlar
+      if (next.yol && !next.baslangic) next.baslangic = toLocalDateKey();
+      saveGuide(next);
+      return next;
+    });
+  }, []);
+  const rehberIsaretle = useCallback((adimId: string) => {
+    setRehber(prev => {
+      if (prev.tamamlanan.includes(adimId)) return prev;
+      const next = { ...prev, tamamlanan: [...prev.tamamlanan, adimId] };
+      saveGuide(next);
+      return next;
+    });
+  }, []);
+  const ipucuGoruldu = useCallback((id: string) => {
+    setRehber(prev => {
+      if (prev.ipuclari.includes(id)) return prev;
+      const next = { ...prev, ipuclari: [...prev.ipuclari, id] };
+      saveGuide(next);
+      return next;
+    });
   }, []);
 
   const refreshData = useCallback(async (): Promise<void> => {
@@ -927,6 +969,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         labGozlemEkle,
         labBitir,
         labSil,
+        rehber,
+        rehberGuncelle,
+        rehberIsaretle,
+        ipucuGoruldu,
       }}
     >
       {children}

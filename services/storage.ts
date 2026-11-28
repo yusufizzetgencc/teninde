@@ -3,6 +3,7 @@
  * AsyncStorage ile veri kalıcılığı
  */
 
+import { BOS_REHBER, RehberDurumu } from '@/services/guidePlan';
 import { toLocalDateKey } from '@/utils/date';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Etkinlik, WardrobeItem, UserPreferences, ScentCalendarEntry, MoodEntry, JournalEntry, LabTesti, NotificationPreferences, SpinResult, SOTDEntry, StreakData, PerformanceLog } from '@/types';
@@ -36,6 +37,8 @@ const STORAGE_KEYS = {
   LEARNING: '@teninde_learning',
   LAB: '@teninde_lab',
   TODAY_PLAN: '@teninde_today_plan',
+  // Başlangıç rehberi: yol (parfümü var/yok), ertelenen ve tamamlanan adımlar, görülen sekme ipuçları (services/guidePlan)
+  GUIDE: '@teninde_guide',
   // Koku Danışmanı ücretsiz kullanım sayacı
   ADVISOR_COUNT: '@teninde_advisor_count',
   // Anonim kullanım verisi (analitik) tercihi ve kimliği
@@ -777,6 +780,18 @@ export async function loadTodayPlan(): Promise<TodayPlan | null> {
 
 export async function saveTodayPlan(etkinlik: Etkinlik): Promise<boolean> {
   return saveData(STORAGE_KEYS.TODAY_PLAN, { date: toLocalDateKey(), etkinlik });
+}
+
+// ============ BAŞLANGIÇ REHBERİ ============
+// "gizli" BİLEREK kaydedilmez: "Gizle" yalnızca o oturum için geçerlidir, uygulama yeniden açılınca kart geri gelir.
+export async function loadGuide(): Promise<RehberDurumu> {
+  const d = await loadData<Partial<RehberDurumu>>(STORAGE_KEYS.GUIDE, {});
+  return { ...BOS_REHBER, ...d, gizli: false };
+}
+
+export async function saveGuide(r: RehberDurumu): Promise<boolean> {
+  const { gizli: _gizli, ...kalici } = r;
+  return saveData(STORAGE_KEYS.GUIDE, kalici);
 }
 
 // ============ KOKU DANIŞMANI SAYACI ============

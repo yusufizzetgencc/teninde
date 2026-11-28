@@ -37,7 +37,7 @@ Teknik ayrıntılar (dosyalar, algoritma ağırlıkları) için `CLAUDE.md`'ye b
 | Katalog | ✅ | 195 parfüm: tasarımcı, niş ve yerli markalar (Dior, Chanel, Tom Ford, Kilian, Byredo, Le Labo, Parfums de Marly, Nishane, Atelier Rebul, Eyüp Sabri Tuncer, Bargello, MAD…). Notalar markaların yayımladığı piramitlerden; 97'si markanın resmi sayfasıyla karşılaştırılıp "doğrulandı" etiketi aldı; diğerleri tutarlı perakendeci listelerine göre hazırlandı ve "doğrulama sürecinde" olarak gösterilir. |
 | Arama | ✅ | Parfüm adı, marka veya nota ile. |
 | Filtre paneli | ✅ | Sıralama (Size göre / A–Z / Fiyat), marka (aranabilir, çoklu), koku ailesi, profil, yoğunluk, fiyat. |
-| Koleksiyon vitrini | ✅ | Dolabım / Favori / Listeler sekmelerinde parfümleriniz rafta, koku ailesi dağılım şeridi ve özet; 2 sütunlu kartlar (kalan miktar şeridi, "Bugün", "Azalıyor" etiketleri), listeler albüm kapağı gibi. |
+| Dolap vitrini | ✅ | Dolabım sekmesindeki Parfümlerim / Favori / Listeler bölümlerinde parfümleriniz rafta, koku ailesi dağılım şeridi ve özet; 2 sütunlu kartlar (kalan miktar şeridi, "Bugün", "Azalıyor" etiketleri), listeler albüm kapağı gibi. |
 | İki sütunlu ızgara | ✅ | Her kartta şişe, uyum yüzdesi, marka, ad ve aile. |
 | Parfüm şişesi çizimleri | ✅ | Fotoğraf yerine (telif) her parfüme özel SVG şişe: gövde aileden, kapak kimlikten, sıvı rengi notalardan. |
 
@@ -55,9 +55,9 @@ Teknik ayrıntılar (dosyalar, algoritma ağırlıkları) için `CLAUDE.md`'ye b
 | Dolabıma ekle | ✅ | Şişe hacmi, kalan miktar, alış yılı ve not ile dolaba ekleyin. |
 | Favori, koleksiyon, karşılaştır, bugünün kokusu | ◐ | Bkz. sınırlar tablosu. |
 
-## 5. Araçlar
+## 5. Tenindekiler (araçlar)
 
-Bugün ekranı durumunuza göre en fazla 4 aracı gösterir (ör. dolabınız boşsa "Benzerini bul", akşamsa "Koku Günlüğü"); hepsi **Araçlar → Tümü** ekranında gruplu durur. Ayarlar (bildirimler, veri, yedek, destek) Profil'in sağ üstündeki dişlidedir.
+Tüm araçlar alt menüdeki **Tenindekiler** sekmesinde gruplu durur (Teninizi tanıyın · Karar verin · Alışveriş ve paylaşım; en üstte Koku Danışmanı). Bugün ekranındaki "Tenindekiler" vitrini hepsini gösterir, durumunuza uygun olanları öne alır. Ayarlar (bildirimler, veri, yedek, destek) Profil'in sağ üstündeki dişlidedir.
 
 | Araç | Durum | Açıklama |
 |---|---|---|
@@ -77,10 +77,14 @@ Bugün ekranı durumunuza göre en fazla 4 aracı gösterir (ör. dolabınız bo
 
 | Özellik | Durum | Açıklama |
 |---|---|---|
-| Dolabım | ✅ | Sahip olduğunuz parfümler: hacim, kalan miktar (seviye çubuğu, ~kaç sıkış kaldı), son kullanım. Günün kokusu kaydedilince şişeden 0.3 ml düşülür. "Favorilerimden aktar" ile hızlı başlangıç. Koleksiyon sekmesinin ilk bölümü. |
+| Dolabım | ✅ | Sahip olduğunuz parfümler: hacim, kalan miktar (seviye çubuğu, ~kaç sıkış kaldı), son kullanım. Günün kokusu kaydedilince şişeden 0.3 ml düşülür. "Favorilerimden aktar" ile hızlı başlangıç. Dolabım sekmesinin ilk bölümü (Parfümlerim). |
 | Uzun süredir kullanmadıklarınız | ✅ | Dolapta 30+ gündür (ya da eklendiğinden beri) sıkılmayanlar hatırlatılır. |
 | Dolap analizi + sıradaki alımınız | ⭐ | Mevsim ve gündüz/akşam dağılımı, eksikler (ör. "yaz için hafif bir şey yok"), boşluğu dolduran ve elinizdekilere çok benzemeyen 3 öneri. |
-| "Bugün ne var?" | ✅ | Günlük / İş / Buluşma / Özel gün / Spor / Evde. Seçim gün boyu hatırlanır. |
+| "Bugün ne var?" | ✅ | Günlük / İş / Buluşma / Özel gün / Spor / Evde — öneri kartının içinde; dokunur dokunmaz değişir. Seçim gün boyu hatırlanır. |
+| Parfümünüz var mı? | ✅ | Testin sonunda tek soru. "Evet" derseniz dolabınızı orada kurarsınız (atlanabilir); "Henüz yok" derseniz uygulama sizi keşfe yönlendirir. Sonradan değiştirilebilir. |
+| İlk adımlar | ✅ | Yeni kullanıcıya uygulamayı yaparak tanıtır, cevabınıza göre iki yol: parfümü olana dolap → ilk kayıt → kalıcılık testi → akşam değerlendirmesi; olmayana denenecekler listesi → mağazada dene → benzerini bul → danışmana sor. Her adım "Sonra" ile ertelenir; akşam ve Lab adımları yalnızca yapılabilecekleri anda açılır. "Önerileriniz %X kişisel" göstergesi her adımda artar. "Gizle" o an için kapatır, uygulama yeniden açılınca geri gelir; adımlar bitince ya da 14 gün sonra kaybolur. |
+| Sekme ipuçları | ✅ | Keşfet, Tenindekiler, Dolabım ve Profil'e ilk girişte tek satırlık, kapatılabilir açıklama. |
+| Günün ritmi | ✅ | Sabah kaydet → gün içinde Lab kontrolü → akşam "ne kadar kaldı?". Biten adım işaretlenir, sıradaki vurgulanır. |
 | Dolabınızdan bugün için | ✅ | Ten (%40), etkinlik (%25), hava (%20) ve çeşitlilik (%15) ile dolaptan seçim, iki gerekçesiyle. "Başka" ile sıradaki seçenek; dolap boşsa katalogdan. |
 | Günün kokusu + seri | ✅ | Bugün ne sıktığınızı kaydedin, serinizi sürdürün. |
 | Kalıcılık testi (Teninde Lab) | ✅ | Bugünün kokusu kartından ya da parfüm sayfasındaki "⋯" menüsünden başlatılır. Kaç fıs, nereye ve hangi ortam sorulur; gün içinde dört kez kısa bir soru gelir. Telefon kokuyu ölçmez — bunlar sizin gözlemlerinizdir, sonuçlar yaklaşıktır. |

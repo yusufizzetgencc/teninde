@@ -1,6 +1,6 @@
 /**
- * Uygulama araçları — tek liste. Ana sayfa (Bugün) bağlama göre en fazla 4'ünü gösterir (onerilenAraclar);
- * hepsi gruplu olarak /tools ekranında. premium: true olanlar abonelik ister (ekran içinde ikinci bir kilit katmanı da vardır).
+ * Uygulama araçları — tek liste. Hepsi gruplu olarak "Tenindekiler" sekmesinde ((tabs)/tenindekiler);
+ * Bugün ekranı "Tenindekiler" vitrininde bağlama göre sıralayıp gösterir (onerilenAraclar → vitrinSirasi). premium: true olanlar abonelik ister (ekran içinde ikinci bir kilit katmanı da vardır).
  */
 import type { IconName } from '@/components/kit';
 
@@ -16,21 +16,24 @@ export interface Tool {
   grup: AracGrubu;
 }
 
-export const ARAC_GRUPLARI: { id: AracGrubu; baslik: string }[] = [
-  { id: 'gunluk', baslik: 'Her gün' },
-  { id: 'kesif', baslik: 'Keşfet ve karşılaştır' },
-  { id: 'alisveris', baslik: 'Alışveriş, hediye, arkadaşlar' },
+export const ARAC_GRUPLARI: { id: AracGrubu; baslik: string; aciklama: string }[] = [
+  { id: 'gunluk', baslik: 'Teninizi tanıyın', aciklama: 'Kokular sizde nasıl davranıyor, ölçün ve kaydedin.' },
+  { id: 'kesif', baslik: 'Karar verin', aciklama: 'Bugün ne sıkacağınızı ya da ne alacağınızı seçin.' },
+  { id: 'alisveris', baslik: 'Alışveriş ve paylaşım', aciklama: 'Mağazada, hediyede ve arkadaşlarınızla.' },
 ];
+
+/** Tenindekiler sekmesinin en üstünde ayrıca öne çıkarılan araç */
+export const ONE_CIKAN_ARAC = 'advisor';
 
 export const TOOLS: Tool[] = [
   { id: 'advisor', route: '/advisor', title: 'Koku Danışmanı', desc: 'Sorun, dolabınızdan seçsin', icon: 'chatbubble-ellipses-outline', premium: false, grup: 'kesif' },
   // Akşam değerlendirmesi ücretsiz (öğrenen motoru besler); ekran içinde yalnızca geçmiş aylar, ay özeti ve "en uzun kalanlar" Premium
-  { id: 'diary', route: '/diary', title: 'Koku Günlüğü', desc: 'Akşam değerlendirmesi ve takvim', icon: 'journal-outline', premium: false, grup: 'gunluk' },
+  { id: 'diary', route: '/diary', title: 'Koku Günlüğü', desc: 'Akşam kaydı ve takvim', icon: 'journal-outline', premium: false, grup: 'gunluk' },
   // Teninde Lab ücretsiz: ten öğrenmesinin en güçlü kaynağı (Premium yalnızca eğri karşılaştırma)
   { id: 'lab', route: '/lab', title: 'Teninde Lab', desc: 'Kalıcılık testi: sizde kaç saat?', icon: 'flask-outline', premium: false, grup: 'gunluk' },
   { id: 'report', route: '/report', title: 'Koku hafızam', desc: 'Aylık rapor ve tespitler', icon: 'analytics-outline', premium: false, grup: 'gunluk' },
-  { id: 'spin', route: '/spin', title: 'Kararsız mısınız?', desc: 'Dolabınızdan rastgele seçim', icon: 'shuffle-outline', premium: true, grup: 'gunluk' },
-  { id: 'mood', route: '/mood', title: 'Ruh Hali', desc: 'Bugünkü hissinize göre', icon: 'pulse-outline', premium: true, grup: 'gunluk' },
+  { id: 'spin', route: '/spin', title: 'Kararsız mısınız?', desc: 'Dolabınızdan rastgele seçim', icon: 'shuffle-outline', premium: true, grup: 'kesif' },
+  { id: 'mood', route: '/mood', title: 'Ruh Hali', desc: 'Bugünkü hissinize göre', icon: 'pulse-outline', premium: true, grup: 'kesif' },
   { id: 'similar', route: '/similar', title: 'Benzerini bul', desc: 'Sevdiğinizden yola çıkın', icon: 'copy-outline', premium: false, grup: 'kesif' },
   { id: 'compare', route: '/compare', title: 'Karşılaştır', desc: 'İki parfüm yan yana', icon: 'git-compare-outline', premium: false, grup: 'kesif' },
   { id: 'layering', route: '/layering', title: 'Katmanlama', desc: 'Parfümlerinizi birleştirin', icon: 'layers-outline', premium: true, grup: 'kesif' },
@@ -53,4 +56,10 @@ export function onerilenAraclar(d: { dolapDolu: boolean; bugunKayitVar: boolean;
   sira.push('store', 'friend', 'compare', 'similar');
   const ids = [...new Set(sira)].slice(0, 4);
   return ids.map(id => TOOLS.find(t => t.id === id)!).filter(Boolean);
+}
+
+/** Bugün ekranındaki "Tenindekiler" vitrini: önce bağlama uygun olanlar, sonra kalan tüm araçlar (kullanıcı hepsini görsün) */
+export function vitrinSirasi(d: Parameters<typeof onerilenAraclar>[0]): Tool[] {
+  const once = onerilenAraclar(d);
+  return [...once, ...TOOLS.filter(t => !once.includes(t))];
 }

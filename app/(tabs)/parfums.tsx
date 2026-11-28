@@ -3,6 +3,7 @@
  * Sade düzen: arama + filtre düğmesi, tek satır koku ailesi, iki sütunlu parfüm ızgarası.
  * Ayrıntılı filtreler (marka, aile, profil, yoğunluk, fiyat, sıralama) alttan açılan panelde.
  */
+import { TabHint } from '@/components/TabHint';
 import { Button, Chip, IconButton, Segmented, T, useTheme } from '@/components/kit';
 import { Bottle, brandCaps } from '@/components/kit/perfume';
 import { matchesQuery, SearchField } from '@/components/kit/PerfumePicker';
@@ -106,6 +107,7 @@ export default function ExploreScreen() {
         <T variant="h1">Keşfet</T>
         <T variant="small" color="subtle">{parfumler.length} parfüm</T>
       </View>
+      <TabHint id="kesfet" />
 
       <View style={styles.searchRow}>
         <View style={{ flex: 1 }}><SearchField value={q} onChangeText={setQ} /></View>
