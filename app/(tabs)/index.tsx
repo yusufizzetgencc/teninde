@@ -38,7 +38,7 @@ import { hapticLight, hapticSuccess } from '@/utils/haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, InteractionManager, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 const formatDate = (d = new Date()) => d.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
 const ETKINLIKLER: Etkinlik[] = ['gunluk', 'is', 'bulusma', 'ozel', 'spor', 'ev'];
@@ -109,7 +109,9 @@ export default function TodayScreen() {
   // Widget, Bugün ekranında gösterilen öneriyi göstersin (hava + etkinlik + "Başka" dahil)
   // 7 günlük widget planı puanlamayı 7 kez daha çalıştırır: dokunuşları kilitlemesin diye kısa beklemeyle yapılır
   useEffect(() => {
-    const zamanlayici = setTimeout(() => {
+    let is: { cancel: () => void } | null = null;
+    // Dokunuşlar/animasyonlar bittikten sonra çalışsın (InteractionManager): JS'i kilitleyip geçişleri yavaşlatmasın
+    const zamanlayici = setTimeout(() => { is = InteractionManager.runAfterInteractions(() => {
     setWidgetTodayPick(oneri ? { parfum: oneri.parfum, gerekce: oneri.gerekceler[0] ?? 'Teninize ve gününüze göre seçildi.' } : null, bugun);
     updateWidget({
       prefs: preferences,
@@ -121,8 +123,8 @@ export default function TodayScreen() {
       seri: streakData.currentStreak,
       seriTarih: streakData.lastSOTDDate,
     });
-    }, 1200);
-    return () => clearTimeout(zamanlayici);
+    }); }, 1200);
+    return () => { clearTimeout(zamanlayici); is?.cancel(); };
   }, [oneri, bugun, preferences, wardrobeParfums, parfumler, sotdHistory, streakData, zevk]);
 
   const picks = useMemo(() => getDailyPicks(parfumler, preferences, favorites, w, 3), [parfumler, preferences, favorites, w]);

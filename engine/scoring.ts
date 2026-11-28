@@ -86,7 +86,31 @@ export interface SkorDetay extends RecommendationResult {
  * @param zevk Sevdiğiniz/sevmediğiniz parfümler (bkz. similarity.ts) ve öğrenilen model (learning.ts). Verilirse skora
  *             en fazla +10 / −12 zevk düzeltmesi ve ±15 öğrenme düzeltmesi eklenir; AGIRLIKLAR değişmez.
  */
+// ── Skor önbelleği ──
+// Aynı tercih nesnesi + aynı zevk bağlamı + aynı parfüm + aynı pH için skor bir kez hesaplanır. Bugün (günün seçimi),
+// widget'ın 7 günlük planı, bildirim planı, Keşfet ve öneri listesi aynı parfümleri aynı ayarla tekrar tekrar
+// puanlıyordu (telefonda sekme geçişlerini kilitleyen asıl yük buydu). Anahtarlar NESNE kimliğidir (WeakMap):
+// tercih ya da zevk değişince yeni nesne gelir, eski girdiler çöp toplayıcıyla kendiliğinden gider.
+// Sonuç nesneleri paylaşılır; çağıranlar onları DEĞİŞTİRMEMELİDİR (kopya alın).
+const ZEVKSIZ = {};
+const SKOR_ONBELLEK = new WeakMap<object, WeakMap<object, WeakMap<object, Map<number, SkorDetay>>>>();
+
 export const skorlaParfum = (parfum: Parfum, p: UserPreferences, userPH: number, zevk?: ZevkBaglami): SkorDetay => {
+  let z = SKOR_ONBELLEK.get(p);
+  if (!z) { z = new WeakMap(); SKOR_ONBELLEK.set(p, z); }
+  const zk = zevk ?? ZEVKSIZ;
+  let pf = z.get(zk);
+  if (!pf) { pf = new WeakMap(); z.set(zk, pf); }
+  let phMap = pf.get(parfum);
+  if (!phMap) { phMap = new Map(); pf.set(parfum, phMap); }
+  const hazir = phMap.get(userPH);
+  if (hazir) return hazir;
+  const sonuc = skorHesapla(parfum, p, userPH, zevk);
+  phMap.set(userPH, sonuc);
+  return sonuc;
+};
+
+const skorHesapla = (parfum: Parfum, p: UserPreferences, userPH: number, zevk?: ZevkBaglami): SkorDetay => {
   const W = AGIRLIKLAR;
   const gerekceler: Gerekce[] = [];
   const uyumKategorileri: RecommendationResult['uyumKategorileri'] = [];

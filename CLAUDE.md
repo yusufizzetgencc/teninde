@@ -93,6 +93,8 @@ Parfüm tarafı (`engine/perfume-chemistry.ts`): parfüm başına elle pH yazıl
 
 Kullanıcının boş bıraktığı kriterler tüm parfümlere aynı nötr krediyi verir (`NOTR_KREDI = 0.6`), böylece yüzdeler şişmez/çökmez.
 
+**Skor önbelleği (2026-11):** `skorlaParfum` sonucu (tercih nesnesi, zevk nesnesi, parfüm nesnesi, pH) kimliğine göre `WeakMap`'te saklanır; `gununSecimi` mevsimli tercih ve etkinlikli zevk nesnelerini de aynı girdi için aynı nesne olarak üretir. Böylece widget'ın 7 günlük planı, bildirim planı, Bugün ve Keşfet aynı puanlamayı tekrar yapmaz (telefonda sekme geçişlerini kilitleyen yük buydu; widget planı ~340 → ~100 ms, tekrarlar <1 ms). **Kural:** skor sonuç nesnelerini yerinde DEĞİŞTİRME (kopya al); tercihleri yerinde değiştirme, yeni nesne üret. Widget ve bildirim planı `InteractionManager.runAfterInteractions` ile dokunuşlar bittikten sonra kurulur.
+
 **Kişisel zevk düzeltmesi (`engine/similarity.ts`)** — AGIRLIKLAR'ın dışında, üstüne eklenir:
 - `preferences.sevilenParfumler` / `sevilmeyenParfumler` (onboarding "sevilenler" sorusu, detay sayfasındaki "Sevdim/Sevmedim", Mağaza modu).
 - Benzerlik = %50 katman ağırlıklı ortak nota (Jaccard) + %30 aile + %10 yoğunluk + %10 profil (0–1).

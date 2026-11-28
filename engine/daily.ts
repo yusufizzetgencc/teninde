@@ -111,17 +111,37 @@ function cesitlilikPuani(gun: number | null): number {
 
 const tohum = (s: string) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
 
+// Günün seçimi her çağrıda tercihleri bugünün mevsimiyle, zevki de etkinlikle genişletir. Bu genişletilmiş nesneler
+// AYNI girdi için aynı nesne olsun diye saklanır; böylece skorlaParfum önbelleği (scoring.ts) 7 günlük widget/bildirim
+// planında ve Bugün ekranında tekrar tekrar puanlamaz.
+const MEVSIMLI = new WeakMap<UserPreferences, Map<string, UserPreferences>>();
+const ETKINLIKLI = new WeakMap<object, Map<string, ZevkBaglami>>();
+const mevsimliPrefs = (p: UserPreferences, mevsim: string): UserPreferences => {
+  let m = MEVSIMLI.get(p);
+  if (!m) { m = new Map(); MEVSIMLI.set(p, m); }
+  let x = m.get(mevsim);
+  if (!x) { x = { ...p, mevsim: mevsim as UserPreferences['mevsim'] }; m.set(mevsim, x); }
+  return x;
+};
+const etkinlikliZevk = (z: ZevkBaglami, etkinlik: string): ZevkBaglami => {
+  let m = ETKINLIKLI.get(z);
+  if (!m) { m = new Map(); ETKINLIKLI.set(z, m); }
+  let x = m.get(etkinlik);
+  if (!x) { x = { ...z, etkinlik: etkinlik as ZevkBaglami['etkinlik'] }; m.set(etkinlik, x); }
+  return x;
+};
+
 export function gununSecimi(g: GunlukGirdi): GunlukSecim[] {
   const tarih = g.tarih ?? new Date();
   const bugun = toLocalDateKey(tarih);
   const mevsim = mevsimOf(tarih);
   const gecmis = g.gecmis ?? [];
   // Ana motoru bugünün mevsimiyle çalıştır (kullanıcının profildeki mevsim tercihi yerine)
-  const prefs: UserPreferences = { ...g.prefs, mevsim };
+  const prefs = mevsimliPrefs(g.prefs, mevsim);
 
   return g.adaylar
     .map(p => {
-      const skor = skorlaParfum(p, prefs, g.ph, g.zevk ? { ...g.zevk, etkinlik: g.etkinlik } : undefined);
+      const skor = skorlaParfum(p, prefs, g.ph, g.zevk ? etkinlikliZevk(g.zevk, g.etkinlik) : undefined);
       const ten = skor.matchPercentage / 100;
       const etk = Math.min(1, etkinlikPuani(p, g.etkinlik));
       const hv = havaPuani(p, g.hava, mevsim);

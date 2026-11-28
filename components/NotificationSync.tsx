@@ -15,7 +15,7 @@ import { updateWidget } from '@/services/widget';
 import * as Notifications from 'expo-notifications';
 import { usePathname, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, DeviceEventEmitter } from 'react-native';
+import { AppState, DeviceEventEmitter, InteractionManager } from 'react-native';
 import { SIKIS_ML } from './wardrobe/WardrobeItemSheet';
 
 export function NotificationSync() {
@@ -35,7 +35,8 @@ export function NotificationSync() {
   useEffect(() => {
     if (!isDataLoaded || !isOnboardingComplete) return;
     const imza = JSON.stringify([yenile, preferences.userName, preferences.sevilenParfumler, wardrobe.map(w => w.parfumId), sotdHistory[0]?.date, sotdHistory[0]?.parfumId, streakData.currentStreak]);
-    const calistir = () => {
+    // Plan ve widget birkaç günlük puanlama yapar: dokunuşlar/animasyonlar bittikten sonra çalışsın
+    const calistir = () => InteractionManager.runAfterInteractions(() => {
       syncNotifications({
         prefs: preferences,
         ph: getEffectivePH(preferences),
@@ -56,7 +57,7 @@ export function NotificationSync() {
         seri: streakData.currentStreak,
         seriTarih: streakData.lastSOTDDate,
       });
-    };
+    });
     if (imza !== son.current) {
       son.current = imza;
       if (zamanlayici.current) clearTimeout(zamanlayici.current);
