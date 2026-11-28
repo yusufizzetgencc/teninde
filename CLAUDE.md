@@ -364,3 +364,10 @@ Reklamla ilişkisi: Ücretsiz kullanıcı onboarding sonrası `ad-loading.tsx`'t
 2. **Gerçek satın alma akışı (simülatör):** Xcode → File → New → StoreKit Configuration File; ürün kimliklerini RevenueCat/App Store Connect'tekiyle birebir aynı gir; Scheme → Run → Options → StoreKit Configuration olarak seç; uygulamayı Xcode'dan çalıştır. Satın alma sahte kartla tamamlanır.
 3. **Gerçek cihaz (sandbox):** App Store Connect → Users and Access → Sandbox Testers ile test hesabı aç; cihazda Ayarlar → App Store → Sandbox Hesabı ile giriş yap. Ürünler "Ready to Submit", Paid Apps sözleşmesi imzalı ve RevenueCat'te yeni `com.teninde.app` uygulaması + API anahtarı (`.env`) tanımlı olmalı.
 
+
+### 9.7 TestFlight'a yükleme (2026-11)
+- App Store Connect kaydı: **Teninde** (Apple ID 6840414287, `com.teninde.app`). Eski **Auram** kaydı (`com.auram.app`) 1.0.4 ile yayında kaldı; 1.0.5 abonelikte EULA bağlantısı olmadığı için (3.1.2) reddedildi — Teninde mağazaya gönderilirken açıklamaya Apple standart EULA bağlantısı eklenmeli.
+- TestFlight dahili grubu **"Ekip"**, otomatik dağıtım açık: yüklenen her build gruba kendiliğinden gider.
+- Kullanıcı "TestFlight'a yükle" derse: (gerekirse) testleri çalıştır, sonra `./scripts/testflight.sh` (build numarasını artırır, Xcode ile arşivler, yükler; EAS kullanılmaz). Yerel değişiklikler `.env` dahil derlemeye girer. Yerel modül/ikon/`app.json` eklentisi değiştiyse önce `npx expo prebuild --clean` (ardından script). Artırılan `app.json` buildNumber'ını commit et.
+- **Gösterim Premium'u:** `.env` içindeki `EXPO_PUBLIC_DEMO_PREMIUM=1` tüm Premium'u açar (`SubscriptionContext → DEMO_PREMIUM`). Bu bayrakla alınmış bir build App Store incelemesine GÖNDERİLMEZ; mağaza öncesi satırı sil, yeni build yükle.
+- Apple'ın "ITMS-90725 SDK version" e-postası yalnızca uyarıdır (Nisan 2027'den itibaren Xcode 27 gerekir).
