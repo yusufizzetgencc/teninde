@@ -2,6 +2,7 @@
  * Görünmez bileşen: bildirim planını güncel tutar ve bildirime dokunulunca ilgili ekranı açar.
  *  • Uygulama ön plana geldiğinde ve günün kokusu / dolap / tercih / isim değiştiğinde planı yeniden kurar
  *    (art arda değişiklikleri 1.5 sn bekleyerek tek seferde işler).
+ *  • Açık bir Teninde Lab testi varsa kontrol bildirimlerini ("lab_" önekli, plandan ayrı) kurar.
  *  • Dolaptaki bir şişe %15'in altına inince bir kez "azalıyor" bildirimi gönderir.
  *  • Ana ekran widget'ının verisini (önümüzdeki 7 günün seçimi, seri, bugünün kaydı) günceller.
  *  • Ekran gezinmesini anonim analitiğe bildirir.
@@ -9,7 +10,7 @@
 import { useApp } from '@/context/AppContext';
 import { getEffectivePH } from '@/engine';
 import { track, trackScreen } from '@/services/analytics';
-import { notifyLowStock, syncNotifications } from '@/services/notifications';
+import { notifyLowStock, syncLabChecks, syncNotifications } from '@/services/notifications';
 import { updateWidget } from '@/services/widget';
 import * as Notifications from 'expo-notifications';
 import { usePathname, useRouter } from 'expo-router';
@@ -20,7 +21,7 @@ import { SIKIS_ML } from './wardrobe/WardrobeItemSheet';
 export function NotificationSync() {
   const router = useRouter();
   const pathname = usePathname();
-  const { isDataLoaded, isOnboardingComplete, parfumler, preferences, wardrobe, wardrobeParfums, sotdHistory, streakData, updateWardrobeItem, zevk } = useApp();
+  const { isDataLoaded, isOnboardingComplete, parfumler, preferences, wardrobe, wardrobeParfums, sotdHistory, streakData, updateWardrobeItem, zevk, labTestleri } = useApp();
   const zamanlayici = useRef<ReturnType<typeof setTimeout> | null>(null);
   const son = useRef<string>('');
 
@@ -58,6 +59,12 @@ export function NotificationSync() {
     const sub = AppState.addEventListener('change', s => { if (s === 'active') calistir(); });
     return () => sub.remove();
   }, [isDataLoaded, isOnboardingComplete, preferences, wardrobe, wardrobeParfums, parfumler, sotdHistory, streakData, zevk]);
+
+  // Lab kontrolleri: açık test veya gözlemler değişince yeniden kurulur (plandan bağımsız)
+  useEffect(() => {
+    if (!isDataLoaded) return;
+    syncLabChecks(labTestleri, parfumler).catch(() => {});
+  }, [isDataLoaded, labTestleri, parfumler]);
 
   // Azalan şişeler
   useEffect(() => {

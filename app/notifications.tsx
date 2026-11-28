@@ -15,7 +15,7 @@ import { hapticLight } from '@/utils/haptics';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
 
-type Tur = 'sabah' | 'aksam' | 'seri' | 'haftalik' | 'aylik' | 'azalan';
+type Tur = 'sabah' | 'aksam' | 'seri' | 'haftalik' | 'aylik' | 'azalan' | 'lab';
 const SAATLER = ['08:00', '08:30', '09:00', '09:30', '10:00', '10:30'];
 
 export default function NotificationSettings() {
@@ -112,6 +112,8 @@ export default function NotificationSettings() {
           <ListRow icon="moon-outline" title="Akşam değerlendirmesi" subtitle="Günün kokusunu seçtiğiniz gün 20:00'de: teninizde ne kadar kaldı?" right={sw('aksam')} />
           <Divider />
           <ListRow icon="flame-outline" title="Seri hatırlatması" subtitle="Seriniz 2 günü geçtiyse ve o gün kayıt yoksa 21:00'de" right={sw('seri')} />
+          <Divider />
+          <ListRow icon="flask-outline" title="Lab kontrolleri" subtitle="Açık kalıcılık testinde 1., 3., 6. ve 9. saatte" right={sw('lab')} />
         </Card>
       </Section>
 

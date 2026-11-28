@@ -39,7 +39,7 @@ export default function TodayScreen() {
   const c = useTheme();
   const {
     parfumler, preferences, favorites, todaySotd, streakData, sotdHistory, performanceLogs,
-    selectTodaysSotd, getParfumById, getRecentlyViewedParfums, wardrobeParfums, zevk, recordSkip } = useApp();
+    selectTodaysSotd, getParfumById, getRecentlyViewedParfums, wardrobeParfums, zevk, recordSkip, labTestleri } = useApp();
   const { isPremium, requirePremium, paywallVisible, setPaywallVisible } = usePremiumGate();
   const [weather, setWeather] = useState<WeatherResult | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -105,12 +105,14 @@ export default function TodayScreen() {
   const hak = streakData.korumaYenilenme ? (streakData.korumaHakki ?? 0) : 1;
 
   const now = new Date();
+  const labAcik = labTestleri.some(t => !t.bitti);
   const araclar = onerilenAraclar({
     dolapDolu: dolaptan,
     bugunKayitVar: !!todaySotd,
     saat: now.getHours(),
     ayinGunu: now.getDate(),
     ayGunSayisi: new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(),
+    labAcik,
   });
   const rapor = useMemo(
     () => aylikRapor(now.getFullYear(), now.getMonth() + 1, sotdHistory.map(s => ({ parfumId: s.parfumId, date: s.date })), performanceLogs, parfumler),
@@ -178,11 +180,24 @@ export default function TodayScreen() {
           </View>
           <View style={[styles.actions, { borderTopColor: c.border }]}>
             <Pressable onPress={() => setPickerOpen(true)} hitSlop={8}><T variant="smallStrong" color="accent">Değiştir</T></Pressable>
-            <Pressable onPress={() => requirePremium(() => router.push('/diary'))} hitSlop={8} style={styles.inline}>
+            {/* Akşam değerlendirmesi ücretsizdir: öğrenen motorun ten kalibrasyonunu besleyen tek kaynak */}
+            <Pressable onPress={() => router.push('/diary')} hitSlop={8} style={styles.inline}>
               <Ionicons name="moon-outline" size={14} color={c.inkMuted} />
               <T variant="smallStrong" color="muted">Akşam: teninizde ne kadar kaldı?</T>
             </Pressable>
           </View>
+          {/* Teninde Lab: sıkış anında başlatmak en doğrusu — gün içinde 4 kez sorulur */}
+          <Pressable
+            onPress={() => router.push(labAcik ? '/lab' : { pathname: '/lab', params: { baslat: sotd.id } })}
+            hitSlop={8}
+            style={[styles.labSatir, { borderTopColor: c.border }]}
+          >
+            <Ionicons name="flask-outline" size={14} color={c.accent} />
+            <T variant="smallStrong" color="accent" style={{ flex: 1 }}>
+              {labAcik ? 'Lab testiniz açık — gözlem girin' : 'Kalıcılık testi başlat'}
+            </T>
+            <Ionicons name="chevron-forward" size={14} color={c.accent} />
+          </Pressable>
         </Card>
       ) : null}
       {/* Kayıt yapıldığı an doğru an: "nereye sıktınız?" profili tamamlar */}
@@ -315,6 +330,7 @@ const styles = StyleSheet.create({
   reason: { flexDirection: 'row', gap: Spacing.md },
   dot: { width: 5, height: 5, borderRadius: 3, marginTop: 9 },
   actions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.lg, paddingTop: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
+  labSatir: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: Spacing.md, paddingTop: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
   invite: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginTop: Spacing.lg, padding: Spacing.md, borderRadius: BorderRadius.md },
   month: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginTop: Spacing.md, paddingTop: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
   streak: { width: 48, height: 48, borderRadius: 24, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },

@@ -10,6 +10,7 @@
  *   insights.ts          Koku hafızası, aylık rapor, zevk netliği
  *   wardrobe.ts          Dolap analizi ve sıradaki alım
  *   advisor.ts           Koku Danışmanı (Türkçe soru → öneri)
+ *   lab.ts               Teninde Lab: kişisel kalıcılık eğrisi (gözlem → saat → ten kalibrasyonu)
  */
 import { CiltTipi, TerlemeOrani, UserPreferences, YasGrubu } from '../types';
 
@@ -25,6 +26,7 @@ export * from './wardrobe';
 export * from './advisor';
 export * from './friend';
 export * from './learning';
+export * from './lab';
 export * from './context';
 
 export const buildTemporaryProfile = (

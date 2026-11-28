@@ -7,7 +7,7 @@
 import { Card, Divider, Header, IconName, ListRow, ProgressLine, Screen, Section, T, useTheme } from '@/components/kit';
 import { BorderRadius, Spacing } from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
-import { OGRENME_MAX, Tespit } from '@/engine';
+import { labKalibrasyonaUygun, OGRENME_MAX, Tespit } from '@/engine';
 import { track } from '@/services/analytics';
 import { hapticLight } from '@/utils/haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,7 +25,8 @@ const GRUPLAR: { tur: Tespit['tur']; baslik: string; icon: IconName }[] = [
 export default function LearnedScreen() {
   const router = useRouter();
   const c = useTheme();
-  const { ogrenme, performanceLogs, rejectInsight, resetRejectedInsights, reddedilenTespitler } = useApp();
+  const { ogrenme, performanceLogs, labTestleri, rejectInsight, resetRejectedInsights, reddedilenTespitler } = useApp();
+  const labSayisi = labTestleri.filter(labKalibrasyonaUygun).length;
   const guven = Math.round(ogrenme.guven * 100);
   const kalibre = Object.keys(ogrenme.kalicilik).length;
 
@@ -41,13 +42,14 @@ export default function LearnedScreen() {
       <Header title="Sizden öğrendiklerim" />
       <T variant="h1" style={{ marginTop: Spacing.lg }}>Teninde sizi tanıyor</T>
       <T variant="body" color="muted" style={{ marginTop: Spacing.sm }}>
-        Seçtikleriniz, dolabınız ve akşam kayıtlarınızla önerileriniz size göre şekillenir. Hepsi bu cihazda hesaplanır.
+        Seçtikleriniz, dolabınız, akşam kayıtlarınız ve Lab testlerinizle önerileriniz size göre şekillenir. Hepsi bu cihazda hesaplanır.
       </T>
 
       <Card style={{ marginTop: Spacing.xl }}>
         <View style={styles.row}>
           <Ozet deger={String(ogrenme.sinyalSayisi)} etiket="etkileşim" />
           <Ozet deger={String(performanceLogs.length)} etiket="akşam kaydı" />
+          <Ozet deger={String(labSayisi)} etiket="Lab testi" />
           <Ozet deger={String(kalibre)} etiket="ailede ten ayarı" />
         </View>
         <View style={{ marginTop: Spacing.lg }}>
@@ -97,7 +99,9 @@ export default function LearnedScreen() {
 
       <Section title="Uygulamayı nasıl eğitirsiniz?">
         <Card style={{ paddingVertical: Spacing.sm }}>
-          <ListRow icon="moon-outline" title="Akşam değerlendirmesi" subtitle="En değerlisi: teninizde kaç saat kaldığını öğrenir, ten tahminini düzeltir" onPress={() => router.push('/diary')} />
+          <ListRow icon="flask-outline" title="Teninde Lab testi" subtitle="En güçlüsü: gün içinde 4 ölçüm; ten kalibrasyonuna akşam kaydının iki katı ağırlıkla girer" onPress={() => router.push('/lab')} />
+          <Divider />
+          <ListRow icon="moon-outline" title="Akşam değerlendirmesi" subtitle="Teninizde kaç saat kaldığını öğrenir, ten tahminini düzeltir" onPress={() => router.push('/diary')} />
           <Divider />
           <ListRow icon="heart-outline" title="Sevdim / Sevmedim" subtitle="Denediğiniz parfümün sayfasında; benzerlerini öne alır ya da geri iter" onPress={() => router.push('/(tabs)/parfums')} />
           <Divider />

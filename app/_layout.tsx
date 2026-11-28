@@ -120,6 +120,7 @@ function RootLayoutContent() {
         <Stack.Screen name="results" />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="diary" />
+        <Stack.Screen name="lab" />
         <Stack.Screen name="compare" />
         <Stack.Screen name="layering" />
         <Stack.Screen name="gift" />

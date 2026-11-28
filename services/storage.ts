@@ -5,7 +5,7 @@
 
 import { toLocalDateKey } from '@/utils/date';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Etkinlik, WardrobeItem, UserPreferences, ScentCalendarEntry, MoodEntry, JournalEntry, NotificationPreferences, SpinResult, SOTDEntry, StreakData, PerformanceLog } from '@/types';
+import { Etkinlik, WardrobeItem, UserPreferences, ScentCalendarEntry, MoodEntry, JournalEntry, LabTesti, NotificationPreferences, SpinResult, SOTDEntry, StreakData, PerformanceLog } from '@/types';
 
 // ============ STORAGE KEYS ============
 const STORAGE_KEYS = {
@@ -34,6 +34,7 @@ const STORAGE_KEYS = {
   WARDROBE: '@teninde_wardrobe',
   FRIENDS: '@teninde_friends',
   LEARNING: '@teninde_learning',
+  LAB: '@teninde_lab',
   TODAY_PLAN: '@teninde_today_plan',
   // Koku Danışmanı ücretsiz kullanım sayacı
   ADVISOR_COUNT: '@teninde_advisor_count',
@@ -462,6 +463,7 @@ const defaultNotificationPrefs: NotificationPreferences = {
   haftalik: true,
   aylik: true,
   azalan: true,
+  lab: true,
   weatherSuggestions: true,
   specialDayReminders: true,
   dailyMoodCheck: false,
@@ -739,6 +741,18 @@ export async function loadLearning(): Promise<LearningState> {
 export async function saveLearning(s: LearningState): Promise<boolean> {
   // Yalnızca son 300 "geçildi" kaydı tutulur (eskilerin etkisi zaten azalıyor)
   return saveData(STORAGE_KEYS.LEARNING, { ...s, gecilenler: s.gecilenler.slice(-300) });
+}
+
+// ============ TENİNDE LAB ============
+/** Kişisel kalıcılık testleri (engine/lab.ts). Yedeğe dahildir; en yeni test başta. */
+export async function loadLab(): Promise<LabTesti[]> {
+  const liste = await loadData<LabTesti[]>(STORAGE_KEYS.LAB, []);
+  return Array.isArray(liste) ? liste.filter(t => t && Array.isArray(t.gozlemler)) : [];
+}
+
+export async function saveLab(testler: LabTesti[]): Promise<boolean> {
+  // Son 60 test yeter (eski testlerin kalibrasyona etkisi zaten azalıyor)
+  return saveData(STORAGE_KEYS.LAB, testler.slice(0, 60));
 }
 
 // ============ ARKADAŞ UYUMU ============

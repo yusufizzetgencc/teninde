@@ -25,15 +25,22 @@
  * Güven, sinyal sayısıyla artar (n / (n + GUVEN_K)); az veriyle öneriler savrulmaz. AGIRLIKLAR değişmez; ten profili belirleyici kalır.
  * Kullanıcı bir tespiti "Bu doğru değil" diye reddederse (reddedilen kimlikler) o etki tamamen kaldırılır.
  */
-import { Etkinlik, KokuTipi, Parfum, PerformanceLog, UserPreferences } from '../types';
+import { Etkinlik, KokuTipi, LabTesti, Parfum, PerformanceLog, UserPreferences } from '../types';
 import { dayDiff } from '../utils/date';
-import { hesaplaParfumPHSkoruPure } from './perfume-chemistry';
+import { kisiselKalicilikSaati, labKalibrasyonaUygun, saatiKalicilik } from './lab';
+import { beklenenKalicilik } from './perfume-chemistry';
 import { benzerlik } from './similarity';
 
 export const OGRENME_MAX = 15;
 export const YARI_OMUR_GUN = 60;
 /** Kalıcılık kalibrasyonu için bir ailede gereken en az kayıt */
 export const KALIBRASYON_MIN = 2;
+/**
+ * Tamamlanmış bir Teninde Lab testi kaç akşam kaydı sayılır.
+ * Lab, gün içinde 4 noktadan ölçer; tek akşam puanından belirgin şekilde güvenilirdir.
+ * (Etkinin tavanı değişmez: ten payı yine ±5, toplam yine ±OGRENME_MAX.)
+ */
+export const LAB_AGIRLIK = 2;
 /** Güven = n / (n + GUVEN_K): 10 sinyalde %50, 30 sinyalde %75 */
 export const GUVEN_K = 10;
 /** Bir aile yatkınlığının tespit olarak gösterilmesi için gereken en az kayıt */
@@ -51,6 +58,8 @@ export interface OgrenmeGirdisi {
   gunluk: { parfumId: string; date: string; etkinlik?: Etkinlik }[];
   degerlendirmeler: PerformanceLog[];
   gecilenler: GecilenOneri[];
+  /** Teninde Lab testleri (engine/lab.ts) — yalnızca ten kalibrasyonunu besler */
+  labTestleri?: LabTesti[];
   /** Kullanıcının "Bu doğru değil" dediği tespit kimlikleri */
   reddedilen: string[];
 }
@@ -71,7 +80,8 @@ export interface KisiselModel {
   guven: number;
   aileEgilim: Partial<Record<KokuTipi, number>>;
   notaEgilim: Record<string, number>;
-  kalicilik: Partial<Record<KokuTipi, { sapma: number; kayit: number }>>;
+  /** kayit = gerçek kayıt sayısı (gösterim), lab = bunların kaçı Teninde Lab testi */
+  kalicilik: Partial<Record<KokuTipi, { sapma: number; kayit: number; lab?: number }>>;
   /** Tüm kayıtlar üzerinden genel kalıcılık sapması (−1…+1) */
   genelKalicilik: { sapma: number; kayit: number } | null;
   baglam: Partial<Record<Etkinlik, Partial<Record<KokuTipi, number>>>>;
@@ -92,11 +102,11 @@ const ekle = <K extends string>(m: Partial<Record<K, number>>, k: K, v: number) 
 
 const notalarOf = (p: Parfum) => [...new Set([...p.notalar.ust, ...p.notalar.orta, ...p.notalar.alt].map(n => n.toLocaleLowerCase('tr')))];
 
-/** Motorun bu parfüm için kalıcılık beklentisi, kayıtla aynı ölçekte (1–5) */
-export function beklenenKalicilik(p: Parfum, prefs: UserPreferences, ph: number): number {
-  const perf = hesaplaParfumPHSkoruPure(p, ph, prefs.ciltTipi).toplamPerformans; // 0–100
-  return 1 + (4 * Math.max(0, Math.min(100, perf))) / 100;
-}
+/**
+ * Motorun bu parfüm için kalıcılık beklentisi, kayıtla aynı ölçekte (1–5).
+ * Gerçek tanım perfume-chemistry.ts'tedir; buradan da dışa verilir (eski içe aktarmalar çalışsın diye).
+ */
+export { beklenenKalicilik } from './perfume-chemistry';
 
 export function kisiselModel(g: OgrenmeGirdisi): KisiselModel {
   const byId = new Map(g.katalog.map(p => [p.id, p]));
@@ -165,24 +175,41 @@ export function kisiselModel(g: OgrenmeGirdisi): KisiselModel {
     baglam[e] = out;
   });
 
-  // Ten kalibrasyonu: gözlenen kalıcılık − beklenen
-  const kalHam: Partial<Record<KokuTipi, { top: number; n: number }>> = {};
+  // Ten kalibrasyonu: gözlenen kalıcılık − beklenen.
+  // İki kaynak, tek ölçek (1–5): akşam değerlendirmesi (ağırlık 1) ve Teninde Lab (ağırlık LAB_AGIRLIK).
+  const kalHam: Partial<Record<KokuTipi, { top: number; n: number; kanit: number; lab: number }>> = {};
   let genelTop = 0;
   let genelN = 0;
+  /** Ortak toplayıcı: gözlem 1–5 ölçeğinde, agirlik kaç kayıt sayılacağı */
+  const kalibrasyonEkle = (p: Parfum, gozlem: number, agirlik: number, labMi: boolean) => {
+    const sapma = (gozlem - beklenenKalicilik(p, g.prefs, g.ph)) / 4; // −1…+1
+    const k = (kalHam[p.tip] ??= { top: 0, n: 0, kanit: 0, lab: 0 });
+    k.top += sapma * agirlik; k.n += agirlik; k.kanit++;
+    if (labMi) k.lab++;
+    genelTop += sapma * agirlik; genelN += agirlik;
+  };
   g.degerlendirmeler.forEach(d => {
     const p = byId.get(d.parfumId);
     if (!p || typeof d.longevity !== 'number' || d.longevity < 1) return;
-    const sapma = (d.longevity - beklenenKalicilik(p, g.prefs, g.ph)) / 4; // −1…+1
-    const k = (kalHam[p.tip] ??= { top: 0, n: 0 });
-    k.top += sapma; k.n++;
-    genelTop += sapma; genelN++;
+    kalibrasyonEkle(p, d.longevity, 1, false);
+  });
+  (g.labTestleri ?? []).forEach(t => {
+    const p = byId.get(t.parfumId);
+    if (!p || !labKalibrasyonaUygun(t)) return;
+    const saat = kisiselKalicilikSaati(t);
+    if (saat === null) return;
+    kalibrasyonEkle(p, saatiKalicilik(saat), LAB_AGIRLIK, true);
+    // Lab testi bir SİNYALDİR (güveni artırır) ama zevk tarafına dokunmaz:
+    // ne sıkıldığı değil, tende nasıl davrandığı ölçülür. Sayılmasaydı yalnızca
+    // Lab kullanan birinde ogrenmeDuzeltmesi erken dönüp ten düzeltmesi hiç uygulanmazdı.
+    sinyalSayisi++;
   });
   const kalicilik: KisiselModel['kalicilik'] = {};
   (Object.keys(kalHam) as KokuTipi[]).forEach(a => {
     const k = kalHam[a]!;
     if (k.n < KALIBRASYON_MIN || red.has(`kalicilik:${a}`)) return;
     // Az kayıtta sıfıra doğru çek (küçültme): n/(n+2)
-    kalicilik[a] = { sapma: (k.top / k.n) * (k.n / (k.n + 2)), kayit: k.n };
+    kalicilik[a] = { sapma: (k.top / k.n) * (k.n / (k.n + 2)), kayit: k.kanit, lab: k.lab || undefined };
   });
   const genelKalicilik = genelN >= 3 && !red.has('kalicilik:genel') ? { sapma: (genelTop / genelN) * (genelN / (genelN + 3)), kayit: genelN } : null;
 
@@ -214,7 +241,7 @@ function tespitler(m: KisiselModel, aileKanit: Partial<Record<KokuTipi, number>>
     if (Math.abs(k.sapma) < 0.1) return;
     out.push({
       id: `kalicilik:${a}`, tur: 'kalicilik', kanit: k.kayit, yon: k.sapma > 0 ? 1 : -1,
-      metin: `${a} parfümler teninizde tahminimizden ${saatMetni(k.sapma)} ${k.sapma > 0 ? 'uzun' : 'kısa'} kalıyor.`,
+      metin: `${a} parfümler teninizde tahminimizden ${saatMetni(k.sapma)} ${k.sapma > 0 ? 'uzun' : 'kısa'} kalıyor.${k.lab ? ` ${k.lab} Lab testiniz bu sonucu güçlendiriyor.` : ''}`,
     });
   });
   if (m.genelKalicilik && Math.abs(m.genelKalicilik.sapma) >= 0.1) {

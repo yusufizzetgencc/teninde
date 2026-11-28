@@ -166,3 +166,12 @@ export const zenginlestirParfum = (raw: Omit<Parfum, 'phUyumu' | 'notaKalicilik'
     notaKalicilik: { ust: mod(1), orta: mod(0.6), alt: mod(0.3) },
   };
 };
+
+/**
+ * Motorun bu parfüm için kalıcılık beklentisi, akşam değerlendirmesiyle AYNI ölçekte (1–5).
+ * Öğrenen motorun ten kalibrasyonu (learning.ts) ve Teninde Lab (lab.ts) bu tek tanımı kullanır.
+ */
+export function beklenenKalicilik(p: Parfum, prefs: { ciltTipi: CiltTipi | null }, ph: number): number {
+  const perf = hesaplaParfumPHSkoruPure(p, ph, prefs.ciltTipi).toplamPerformans; // 0–100
+  return 1 + (4 * Math.max(0, Math.min(100, perf))) / 100;
+}

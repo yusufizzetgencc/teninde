@@ -12,15 +12,18 @@
  *  haftalik  Önümüzdeki pazar 19:00, son 7 günün özeti.
  *  aylik     Gelecek ayın 1'i 10:00, "<Ay> raporunuz hazır".
  *  azalan    Ayrı: şişe %15'in altına inince ANINDA (planlayıcı dışı, bkz. notifications.ts).
+ *  lab       Ayrı: Teninde Lab kontrolü (labBildirimPlani). Kimlikleri "lab_" ile başlar; günlük plan
+ *            yenilenirken SİLİNMEZ, çünkü test sıkış anına bağlıdır (bkz. notifications.ts).
  * Sessiz saat: 22:00–08:00 arası hiçbir bildirim planlanmaz (sabah saati 08:00'den erken seçilemez).
  */
 import { gununSecimi } from '@/engine/daily';
 import { AY_ADLARI } from '@/engine/insights';
+import { kalanKontroller } from '@/engine/lab';
 import { ZevkBaglami } from '@/engine/similarity';
-import { NotificationPreferences, Parfum, UserPreferences } from '@/types';
+import { LabTesti, NotificationPreferences, Parfum, UserPreferences } from '@/types';
 import { dayDiff, toLocalDateKey } from '@/utils/date';
 
-export type BildirimTuru = 'sabah' | 'aksam' | 'seri' | 'haftalik' | 'aylik' | 'azalan';
+export type BildirimTuru = 'sabah' | 'aksam' | 'seri' | 'haftalik' | 'aylik' | 'azalan' | 'lab';
 
 export interface PlanliBildirim {
   id: string;
@@ -58,7 +61,7 @@ const gunSonra = (d: Date, n: number, saat: number, dakika = 0) => {
   return x;
 };
 
-export const acikMi = (ayar: NotificationPreferences, tur: Exclude<BildirimTuru, 'azalan'>) => ayar.enabled && ayar[tur] !== false;
+export const acikMi = (ayar: NotificationPreferences, tur: Exclude<BildirimTuru, 'azalan' | 'lab'>) => ayar.enabled && ayar[tur] !== false;
 
 export function bildirimPlani(g: PlanGirdisi): PlanliBildirim[] {
   const { simdi, ayar } = g;
@@ -137,6 +140,59 @@ export function bildirimPlani(g: PlanGirdisi): PlanliBildirim[] {
 
   // Sessiz saat güvencesi
   return out.filter(b => { const h = b.tarih.getHours(); return h >= SESSIZ_BIT && h < SESSIZ_BAS; });
+}
+
+// ───────────────────────── TENİNDE LAB ─────────────────────────
+/**
+ * Lab kontrol bildirimlerinin kimlik öneki. "teninde_" ile BAŞLAMAZ: günlük plan her açılışta
+ * silinip yeniden kurulduğu için Lab kontrolleri oraya konsaydı testin ortasında kaybolurdu.
+ */
+export const LAB_ON_EK = 'lab_';
+
+export const labBildirimId = (testId: string, saat: number) => `${LAB_ON_EK}${testId}_${saat}`;
+
+const LAB_SEVIYE_SORU = 'Şu an kokuyu ne kadar hissediyorsunuz? Tek dokunuşla kaydedin.';
+
+/**
+ * Açık bir Lab testi için kalan kontrollerin bildirimleri.
+ * Sessiz saate (22:00–08:00) düşen kontroller atlanır; bunların İLKİ ertesi sabah 08:00'e kaydırılır
+ * (hepsi kaydırılsaydı aynı dakikaya üst üste binerdi). Gözlem kaydedilirken gerçek geçen süre
+ * kullanılır, bu yüzden kaydırma sonucu bozmaz.
+ */
+export function labBildirimPlani(g: { simdi: Date; testler: LabTesti[]; katalog: Parfum[]; ayar: NotificationPreferences }): PlanliBildirim[] {
+  const { simdi, ayar } = g;
+  if (!ayar.enabled || ayar.lab === false) return [];
+  const out: PlanliBildirim[] = [];
+
+  g.testler.filter(t => !t.bitti).forEach(test => {
+    const p = g.katalog.find(x => x.id === test.parfumId);
+    const bas = new Date(test.baslangic).getTime();
+    if (!p || isNaN(bas)) return;
+    let sessizKaydirildi = false;
+
+    kalanKontroller(test).forEach(saat => {
+      let t = new Date(bas + saat * 3_600_000);
+      if (t.getTime() <= simdi.getTime()) return; // geçmiş kontrol: ekranda sorulur
+      const h = t.getHours();
+      if (h >= SESSIZ_BAS || h < SESSIZ_BIT) {
+        if (sessizKaydirildi) return; // sonraki sessiz kontroller atlanır
+        sessizKaydirildi = true;
+        const sabah = new Date(t.getFullYear(), t.getMonth(), t.getDate(), SESSIZ_BIT, 0, 0, 0);
+        t = h >= SESSIZ_BAS ? new Date(sabah.getTime() + 86_400_000) : sabah;
+        if (t.getTime() <= simdi.getTime()) return;
+      }
+      out.push({
+        id: labBildirimId(test.id, saat),
+        tur: 'lab',
+        baslik: `${p.isim} · ${saat}. saat`,
+        govde: LAB_SEVIYE_SORU,
+        tarih: t,
+        url: `/lab?test=${test.id}`,
+      });
+    });
+  });
+
+  return out.sort((a, b) => a.tarih.getTime() - b.tarih.getTime());
 }
 
 /** Azalan şişe bildirimi metni (anında gönderilir) */

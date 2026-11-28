@@ -483,6 +483,8 @@ export interface NotificationPreferences {
   aylik?: boolean;
   /** Dolaptaki parfüm azalınca */
   azalan?: boolean;
+  /** Teninde Lab: açık testin kontrol soruları (1/3/6/9 saat) */
+  lab?: boolean;
 }
 
 // 🧴 Dolabım — kullanıcının sahip olduğu parfümler
@@ -562,6 +564,35 @@ export interface PerformanceLog {
   personalRating: number;   // 1-10 slider
   note?: string;
   createdAt: string;
+}
+
+// 🧪 TENİNDE LAB — kişisel kalıcılık testi
+// Kullanıcı parfümü sıkar, uygulama saatler içinde "şu an ne kadar hissediyorsunuz?" diye sorar.
+// Gözlemler kişisel kalıcılık eğrisini çıkarır ve öğrenen motorun ten kalibrasyonunu besler (engine/lab.ts).
+export type LabUygulamaYeri = 'boyun' | 'bilek' | 'gogus' | 'kiyafet';
+export type LabOrtam = 'kapali' | 'acik' | 'karisik';
+/** 0 = hiç · 1 = çok hafif · 2 = hissediliyor · 3 = belirgin · 4 = çok belirgin */
+export type LabSeviye = 0 | 1 | 2 | 3 | 4;
+
+export interface LabGozlem {
+  /** Sıkıştan kaç saat sonra (ondalıklı: 2.5 = 2 sa 30 dk) */
+  saat: number;
+  seviye: LabSeviye;
+  /** Koku körlüğü düzeltmesi: kendi burnunuz alışsa da başkası fark ettiyse koku devam ediyordur */
+  baskasiFarkEtti?: boolean;
+}
+
+export interface LabTesti {
+  id: string;
+  parfumId: string;
+  /** Sıkış anı (ISO) */
+  baslangic: string;
+  /** Kaç fıs sıkıldı (1–10) */
+  fisSayisi: number;
+  uygulamaYerleri: LabUygulamaYeri[];
+  ortam: LabOrtam;
+  gozlemler: LabGozlem[];
+  bitti: boolean;
 }
 
 // 📈 Aylık İstatistikler (Wrapped)

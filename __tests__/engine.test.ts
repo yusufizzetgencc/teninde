@@ -830,3 +830,220 @@ describe('arama bağlamı: mevsim otomatik, durum tek dokunuşla', () => {
     expect(yaz).not.toEqual(kis);
   });
 });
+
+describe('akşam değerlendirmesi ücretsizdir (ten öğrenmesi kilitlenmez)', () => {
+  const { TOOLS, onerilenAraclar } = require('../constants/tools');
+  const limitler = require('../constants/premiumLimits');
+  const { kisiselModel } = require('../engine');
+
+  it('Koku Günlüğü aracı paywall tetiklemez', () => {
+    expect(TOOLS.find((t: any) => t.id === 'diary').premium).toBe(false);
+    const aksam = onerilenAraclar({ dolapDolu: true, bugunKayitVar: true, saat: 19, ayinGunu: 10, ayGunSayisi: 30 });
+    expect(aksam.find((t: any) => t.id === 'diary')?.premium).toBe(false);
+  });
+
+  it('akşam kaydı için ücretsiz sayı sınırı tanımlı değildir', () => {
+    expect(Object.keys(limitler)).not.toContain('FREE_JOURNAL_COUNT');
+    expect(Object.keys(limitler).filter(k => /JOURNAL|PERFORMANCE/.test(k))).toHaveLength(0);
+  });
+
+  it('ten kalibrasyonu yalnızca akşam kayıtlarından doğar', () => {
+    const odunsu = katalog.filter(p => p.tip === 'Odunsu').slice(0, 3);
+    const girdi = (degerlendirmeler: any[]) => ({
+      bugun: '2026-11-27', katalog, prefs: prefs({}), ph: 5.0, dolap: odunsu.map(p => p.id),
+      favoriler: odunsu.map(p => p.id), gunluk: odunsu.map((p, i) => ({ parfumId: p.id, date: `2026-11-${20 + i}` })),
+      degerlendirmeler, gecilenler: [], reddedilen: [],
+    });
+    // Dolap, favori ve günlük kayıtları varken bile ten kalibrasyonu boştur
+    expect(Object.keys(kisiselModel(girdi([])).kalicilik)).toHaveLength(0);
+    const ile = kisiselModel(girdi(odunsu.map((p, i) => ({
+      id: `l${i}`, parfumId: p.id, date: '2026-11-20', longevity: 5, compliment: false, personalRating: 6, createdAt: '2026-11-20',
+    }))));
+    expect(Object.keys(ile.kalicilik)).toContain('Odunsu');
+  });
+});
+
+// ───────────── Teninde Lab ─────────────
+describe('Teninde Lab: kişisel kalıcılık', () => {
+  const {
+    kisiselKalicilikSaati, kalicilikAltSinirMi, kalicilikSaati, saatiKalicilik,
+    labOzeti, labKalibrasyonaUygun, labFisKarsilastirmasi, kalanKontroller,
+  } = require('../engine/lab');
+
+  const test = (gozlemler: any[], over: any = {}) => ({
+    id: 't1', parfumId: katalog[0].id, baslangic: '2026-11-27T09:00:00.000Z',
+    fisSayisi: 3, uygulamaYerleri: ['boyun'], ortam: 'kapali', gozlemler, bitti: true, ...over,
+  });
+
+  it('saat ↔ 1–5 ölçeği dönüşümü sabit ve tersine çevrilebilir', () => {
+    expect(kalicilikSaati(1)).toBe(1.5);
+    expect(kalicilikSaati(3)).toBe(5);
+    expect(kalicilikSaati(5)).toBe(9.5);
+    expect(kalicilikSaati(3.5)).toBe(6);
+    [1, 2, 3, 4, 5].forEach(p => expect(saatiKalicilik(kalicilikSaati(p))).toBeCloseTo(p, 5));
+    // Ölçek dışı değerler kenarlara sıkışır
+    expect(kalicilikSaati(0)).toBe(1.5);
+    expect(saatiKalicilik(99)).toBe(5);
+  });
+
+  it('son "var" ile ilk 0 arasını interpolasyonla tahmin eder', () => {
+    // 6. saatte seviye 2, 9. saatte 0 → 6 + 3 * (2−0.5)/2 = 8.25
+    expect(kisiselKalicilikSaati(test([{ saat: 1, seviye: 4 }, { saat: 3, seviye: 3 }, { saat: 6, seviye: 2 }, { saat: 9, seviye: 0 }]))).toBeCloseTo(8.3, 1);
+    // Son seviye zayıfsa (1) koku aralığın ortasında bitmiş sayılır: 6 + 3 * 0.5 = 7.5
+    expect(kisiselKalicilikSaati(test([{ saat: 6, seviye: 1 }, { saat: 9, seviye: 0 }]))).toBeCloseTo(7.5, 1);
+    // Son seviye güçlüyse (4) bitiş aralığın sonuna yakındır: 6 + 3 * 0.875 = 8.625
+    expect(kisiselKalicilikSaati(test([{ saat: 6, seviye: 4 }, { saat: 9, seviye: 0 }]))).toBeCloseTo(8.6, 1);
+  });
+
+  it('bitiş gözlemi yoksa sonuç alt sınırdır, gözlem yoksa null', () => {
+    const t = test([{ saat: 1, seviye: 4 }, { saat: 9, seviye: 2 }]);
+    expect(kisiselKalicilikSaati(t)).toBe(9);
+    expect(kalicilikAltSinirMi(t)).toBe(true);
+    expect(kalicilikAltSinirMi(test([{ saat: 6, seviye: 1 }, { saat: 9, seviye: 0 }]))).toBe(false);
+    expect(kisiselKalicilikSaati(test([]))).toBeNull();
+    // Hiç hissedilmemiş: ilk kontrolden önce bitmiş sayılır
+    expect(kisiselKalicilikSaati(test([{ saat: 1, seviye: 0 }]))).toBe(0.5);
+  });
+
+  it('koku körlüğü: "başkası fark etti" seviye 0 olsa bile kalıcılık sayılır', () => {
+    const koku_korlugu = test([{ saat: 3, seviye: 2 }, { saat: 6, seviye: 0, baskasiFarkEtti: true }, { saat: 9, seviye: 0 }]);
+    const duz = test([{ saat: 3, seviye: 2 }, { saat: 6, seviye: 0 }, { saat: 9, seviye: 0 }]);
+    // Düz kayıtta koku 6. saatten önce bitmiş sayılır; "fark edildi" işaretiyle 6. saatten sonraya taşınır
+    expect(kisiselKalicilikSaati(duz)).toBeLessThan(6);
+    expect(kisiselKalicilikSaati(koku_korlugu)).toBeGreaterThan(6);
+  });
+
+  it('yalnızca kıyafete sıkılan test ten kalibrasyonuna girmez', () => {
+    const gozlemler = [{ saat: 6, seviye: 2 }, { saat: 9, seviye: 0 }];
+    expect(labKalibrasyonaUygun(test(gozlemler))).toBe(true);
+    expect(labKalibrasyonaUygun(test(gozlemler, { uygulamaYerleri: ['kiyafet'] }))).toBe(false);
+    expect(labKalibrasyonaUygun(test(gozlemler, { uygulamaYerleri: ['kiyafet', 'boyun'] }))).toBe(true);
+    expect(labKalibrasyonaUygun(test(gozlemler, { bitti: false }))).toBe(false);
+    expect(labKalibrasyonaUygun(test([{ saat: 6, seviye: 2 }]))).toBe(false);
+  });
+
+  it('labOzeti: kişisel saat, motorun beklediği saat ve fark', () => {
+    const p = katalog[0];
+    const o = labOzeti([test([{ saat: 6, seviye: 2 }, { saat: 9, seviye: 0 }])], katalog, prefs(), 5.0);
+    expect(o).toHaveLength(1);
+    expect(o[0].parfumId).toBe(p.id);
+    expect(o[0].testSayisi).toBe(1);
+    expect(o[0].beklenenSaat).toBe(kalicilikSaati(beklenenKalicilik(p, prefs(), 5.0)));
+    expect(o[0].fark).toBeCloseTo(o[0].kisiselSaat - o[0].beklenenSaat, 1);
+  });
+
+  it('aynı parfümün farklı fıs sayısıyla sonuçları ayrı satırlar olur', () => {
+    const az = test([{ saat: 3, seviye: 1 }, { saat: 6, seviye: 0 }], { id: 'a', fisSayisi: 2 });
+    const cok = test([{ saat: 6, seviye: 3 }, { saat: 9, seviye: 0 }], { id: 'b', fisSayisi: 6 });
+    const satirlar = labFisKarsilastirmasi([az, cok], katalog[0].id);
+    expect(satirlar.map((s: any) => s.fisSayisi)).toEqual([2, 6]);
+    expect(satirlar[1].kisiselSaat).toBeGreaterThan(satirlar[0].kisiselSaat);
+  });
+
+  it('cevaplanan kontrol saatleri sıradan düşer', () => {
+    expect(kalanKontroller(test([]))).toEqual([1, 3, 6, 9]);
+    expect(kalanKontroller(test([{ saat: 1, seviye: 3 }, { saat: 3.5, seviye: 2 }]))).toEqual([6, 9]);
+  });
+});
+
+describe('Lab → öğrenen motor (ten kalibrasyonu)', () => {
+  const { kisiselModel: model, ogrenmeDuzeltmesi: duzeltme, LAB_AGIRLIK, OGRENME_MAX: MAX } = require('../engine/learning');
+  const odunsu = katalog.filter(p => p.tip === 'Odunsu');
+  const temel = prefs({});
+  const girdi = (over: any = {}) => ({
+    bugun: '2026-11-27', katalog, prefs: temel, ph: 5.0, dolap: [], favoriler: [], gunluk: [],
+    degerlendirmeler: [], gecilenler: [], labTestleri: [], reddedilen: [], ...over,
+  });
+  // Uzun kalan test: 9. saatte hâlâ belirgin → beklenenin üstünde
+  const uzunTest = (p: any, id: string) => ({
+    id, parfumId: p.id, baslangic: '2026-11-20T09:00:00.000Z', fisSayisi: 3,
+    uygulamaYerleri: ['boyun'], ortam: 'kapali', bitti: true,
+    gozlemler: [{ saat: 1, seviye: 4 }, { saat: 3, seviye: 4 }, { saat: 6, seviye: 3 }, { saat: 9, seviye: 3 }],
+  });
+
+  it('tek Lab testi kalibrasyonu başlatır (akşam kaydı kadar ağırlık değil)', () => {
+    // Tek akşam kaydı KALIBRASYON_MIN'i geçmez; tek Lab testi LAB_AGIRLIK sayesinde geçer
+    const aksam = model(girdi({ degerlendirmeler: [{ id: 'l1', parfumId: odunsu[0].id, date: '2026-11-20', longevity: 5, compliment: false, personalRating: 6, createdAt: '2026-11-20' }] }));
+    expect(aksam.kalicilik.Odunsu).toBeUndefined();
+    const lab = model(girdi({ labTestleri: [uzunTest(odunsu[0], 'x1')] }));
+    expect(LAB_AGIRLIK).toBe(2);
+    expect(lab.kalicilik.Odunsu).toBeDefined();
+    expect(lab.kalicilik.Odunsu.sapma).toBeGreaterThan(0);
+    // Gösterimde gerçek kayıt sayısı (1 test) görünür, ağırlık değil
+    expect(lab.kalicilik.Odunsu.kayit).toBe(1);
+    expect(lab.kalicilik.Odunsu.lab).toBe(1);
+  });
+
+  it('Lab testi aynı gözlemi veren akşam kaydından daha güçlü etki eder', () => {
+    const saat = require('../engine/lab').kisiselKalicilikSaati(uzunTest(odunsu[0], 'x1'));
+    const puan = require('../engine/lab').saatiKalicilik(saat);
+    const aksamKayit = (id: string, p: any) => ({ id, parfumId: p.id, date: '2026-11-20', longevity: puan, compliment: false, personalRating: 6, createdAt: '2026-11-20' });
+    // Aynı sapmayı veren 2 akşam kaydı ile 1 Lab testi: Lab tek başına aynı güce ulaşır
+    const ikiAksam = model(girdi({ degerlendirmeler: [aksamKayit('a', odunsu[0]), aksamKayit('b', odunsu[1])] }));
+    const birLab = model(girdi({ labTestleri: [uzunTest(odunsu[0], 'x1')] }));
+    expect(birLab.kalicilik.Odunsu.sapma).toBeCloseTo(ikiAksam.kalicilik.Odunsu.sapma, 1);
+  });
+
+  it('Lab ne kadar çok olursa olsun ten payı ±5 ve toplam ±OGRENME_MAX sınırını aşmaz', () => {
+    const testler = odunsu.slice(0, 8).map((p, i) => uzunTest(p, `x${i}`));
+    const m = model(girdi({ labTestleri: testler }));
+    const e = duzeltme(odunsu[9], m);
+    expect(Math.abs(e.delta)).toBeLessThanOrEqual(MAX);
+    // Yalnızca Lab varken zevk/bağlam payı yok; delta tamamen ten payıdır
+    expect(e.delta).toBeLessThanOrEqual(5);
+    expect(e.delta).toBeGreaterThan(0);
+    expect(e.ten).toBe(true);
+  });
+
+  it('yalnızca kıyafete sıkılan test kalibrasyona girmez', () => {
+    const kiyafet = { ...uzunTest(odunsu[0], 'k1'), uygulamaYerleri: ['kiyafet'] };
+    expect(model(girdi({ labTestleri: [kiyafet] })).kalicilik.Odunsu).toBeUndefined();
+  });
+});
+
+describe('Lab bildirimleri plandan ayrıdır', () => {
+  const { labBildirimPlani, labBildirimId, bildirimPlani: plan } = require('../services/notificationPlan');
+  const ayar = { enabled: true, sabah: true, aksam: true, seri: true, haftalik: true, aylik: true, azalan: true, lab: true, weatherSuggestions: true, specialDayReminders: true, dailyMoodCheck: false, discoveryTips: true, reminderTime: '09:00' };
+  const acikTest = (baslangic: string, gozlemler: any[] = []) => ({
+    id: 'tA', parfumId: katalog[0].id, baslangic, fisSayisi: 3,
+    uygulamaYerleri: ['boyun'], ortam: 'kapali', gozlemler, bitti: false,
+  });
+
+  it('kimlikler "lab_" ile başlar, "teninde_" ile başlamaz (plan yenilenince silinmesin)', () => {
+    const simdi = new Date(2026, 10, 27, 10, 0);
+    const out = labBildirimPlani({ simdi, testler: [acikTest(new Date(2026, 10, 27, 9, 30).toISOString())], katalog, ayar });
+    expect(out.length).toBeGreaterThan(0);
+    out.forEach((b: any) => {
+      expect(b.id.startsWith('lab_')).toBe(true);
+      expect(b.id.startsWith('teninde_')).toBe(false);
+      expect(b.url).toBe('/lab?test=tA');
+    });
+    expect(out[0].id).toBe(labBildirimId('tA', 1)); // 09:30 sıkış, saat 10:00 → ilk kontrol 10:30
+    // Günlük plan Lab bildirimi üretmez
+    const gunluk = plan({ simdi, ayar, prefs: prefs(), ph: 5, dolap: [], katalog, gecmis: [], seri: 0 });
+    expect(gunluk.some((b: any) => b.tur === 'lab')).toBe(false);
+  });
+
+  it('cevaplanmış kontrol tekrar sorulmaz, geçmiş kontrol planlanmaz', () => {
+    const simdi = new Date(2026, 10, 27, 13, 0); // sıkıştan 4 saat sonra
+    const out = labBildirimPlani({ simdi, testler: [acikTest(new Date(2026, 10, 27, 9, 0).toISOString(), [{ saat: 6, seviye: 2 }])], katalog, ayar });
+    expect(out.map((b: any) => b.baslik.includes('9. saat'))).toEqual([true]); // 1 ve 3 geçti, 6 cevaplandı
+  });
+
+  it('sessiz saate (22–08) düşen kontroller atlanır; ilki sabah 08:00e kaydırılır', () => {
+    // 20:00 sıkış → 21:00 normal, 23:00 / 02:00 / 05:00 sessiz
+    const simdi = new Date(2026, 10, 27, 19, 59);
+    const out = labBildirimPlani({ simdi, testler: [acikTest(new Date(2026, 10, 27, 20, 0).toISOString())], katalog, ayar });
+    expect(out).toHaveLength(2);
+    expect(out[0].tarih.getHours()).toBe(21);
+    expect(out[1].tarih.getHours()).toBe(8);
+    expect(out[1].tarih.getDate()).toBe(28);
+  });
+
+  it('bildirim ayarı kapalıysa Lab kontrolü planlanmaz', () => {
+    const simdi = new Date(2026, 10, 27, 10, 0);
+    const test = [acikTest(new Date(2026, 10, 27, 9, 30).toISOString())];
+    expect(labBildirimPlani({ simdi, testler: test, katalog, ayar: { ...ayar, lab: false } })).toHaveLength(0);
+    expect(labBildirimPlani({ simdi, testler: test, katalog, ayar: { ...ayar, enabled: false } })).toHaveLength(0);
+  });
+});

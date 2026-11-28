@@ -156,6 +156,7 @@ export default function PerfumeDetail() {
     ...(wardrobeItem
       ? [{ icon: 'file-tray-stacked-outline' as IconName, title: 'Dolaptaki şişe', subtitle: wardrobeItem.hacimMl ? `%${Math.round(wardrobeItem.kalanYuzde)} kaldı · düzenle` : 'Ayrıntıları düzenle', onPress: () => setWardrobeSheet(true) }]
       : bugunBu ? [] : [{ icon: 'today-outline' as IconName, title: 'Bugün bunu sıktım', subtitle: 'Günlüğünüze ve serinize eklenir', onPress: wearToday }]),
+    { icon: 'flask-outline', title: 'Kalıcılık testi başlat', subtitle: 'Teninde Lab: sizde kaç saat kaldığını ölçelim', onPress: () => router.push({ pathname: '/lab', params: { baslat: parfum.id } }) },
     { icon: 'git-compare-outline', title: 'Başka bir parfümle karşılaştır', onPress: () => router.push({ pathname: '/compare', params: { a: parfum.id } }) },
     { icon: inTryList ? 'checkmark-circle' : 'storefront-outline', title: inTryList ? 'Mağazada deneyeceklerimde' : 'Mağazada deneyeceklerime ekle', onPress: toggleTry },
     { icon: 'albums-outline', title: 'Koleksiyona ekle', onPress: () => setColOpen(true) },

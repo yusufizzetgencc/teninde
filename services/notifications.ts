@@ -9,10 +9,10 @@
  *
  * Sunucudan gönderilen (push) bildirim YOKTUR: hesap/sunucu olmadığı için gerekmiyor; tüm içerik cihazda üretilir.
  */
-import { NotificationPreferences, Parfum } from '@/types';
+import { LabTesti, NotificationPreferences, Parfum } from '@/types';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import { azalanMetni, bildirimPlani, PlanGirdisi, PlanliBildirim } from './notificationPlan';
+import { azalanMetni, bildirimPlani, LAB_ON_EK, labBildirimPlani, PlanGirdisi, PlanliBildirim } from './notificationPlan';
 import { loadNotificationPreferences, saveNotificationPreferences } from './storage';
 
 Notifications.setNotificationHandler({
@@ -54,7 +54,7 @@ export async function setNotificationsEnabled(on: boolean): Promise<boolean> {
     return false;
   }
   await saveNotificationPreferences({ ...current, enabled: on });
-  if (!on) await cancelAllTeninde();
+  if (!on) { await cancelAllTeninde(); await cancelLabChecks(); }
   return true;
 }
 
@@ -91,6 +91,37 @@ export async function syncNotifications(girdi: Omit<PlanGirdisi, 'ayar' | 'simdi
   const plan = bildirimPlani({ ...girdi, ayar, simdi: new Date() });
   await uygula(plan);
   return plan.length;
+}
+
+// ───────────────────────── TENİNDE LAB ─────────────────────────
+/**
+ * Açık Lab testlerinin kontrol bildirimlerini kurar. Kimlikler "lab_" öneklidir; bu yüzden
+ * günlük plan (cancelAllTeninde) yenilenirken SİLİNMEZ — test sıkış anına bağlıdır, plana bağlı değil.
+ * Her çağrıda yalnızca Lab bildirimleri silinip yeniden kurulur (gözlem girildikçe liste kısalır).
+ */
+export async function syncLabChecks(testler: LabTesti[], katalog: Parfum[]): Promise<number> {
+  const ayar = await loadNotificationPreferences();
+  await cancelLabChecks();
+  if (!ayar.enabled || ayar.lab === false || (await getPermissionStatus()) !== 'granted') return 0;
+  const plan = labBildirimPlani({ simdi: new Date(), testler, katalog, ayar });
+  await kanal();
+  for (const b of plan) {
+    await Notifications.scheduleNotificationAsync({
+      identifier: b.id,
+      content: { title: b.baslik, body: b.govde, data: { url: b.url, tur: b.tur, zaman: b.tarih.getTime() } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: b.tarih, channelId: 'default' },
+    }).catch(() => {});
+  }
+  return plan.length;
+}
+
+/** Lab kontrollerini iptal eder; testId verilirse yalnızca o testinkileri. */
+export async function cancelLabChecks(testId?: string): Promise<void> {
+  const onEk = testId ? `${LAB_ON_EK}${testId}_` : LAB_ON_EK;
+  const all = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
+  await Promise.all(
+    all.filter(n => n.identifier.startsWith(onEk)).map(n => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {})),
+  );
 }
 
 /** Şişe azalınca anında bildirim (ayar kapalıysa veya izin yoksa gönderilmez) */
@@ -143,7 +174,7 @@ export async function sendTestNotification(): Promise<void> {
 export async function listScheduled(): Promise<{ id: string; title: string; date: Date | null }[]> {
   const all = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
   return all
-    .filter(n => n.identifier.startsWith(ON_EK))
+    .filter(n => n.identifier.startsWith(ON_EK) || n.identifier.startsWith(LAB_ON_EK))
     .map(n => {
       // Planlanan zamanı içerikte de saklıyoruz; tetikleyicinin biçimi platforma göre değişiyor
       const tr: any = n.trigger;

@@ -30,7 +30,8 @@ export const PREMIUM_BENEFITS: { icon: keyof typeof Ionicons.glyphMap; text: str
   { icon: 'file-tray-stacked-outline', text: 'Dolap analizi ve "sıradaki alımınız" önerisi' },
   { icon: 'analytics-outline', text: 'Aylık koku raporu, ten tespitleri ve hikâye kartı' },
   { icon: 'search-outline', text: 'Sınırsız parfüm detayı, benzer parfüm ve karşılaştırma' },
-  { icon: 'layers-outline', text: 'Koku Günlüğü, Katmanlama, Hediye Asistanı ve Ruh Hali' },
+  { icon: 'calendar-outline', text: 'Koku Günlüğü: takvim, ay özeti ve en uzun kalanlar' },
+  { icon: 'layers-outline', text: 'Katmanlama, Hediye Asistanı, Ruh Hali ve rastgele seçim' },
   { icon: 'albums-outline', text: 'Sınırsız favori ve koleksiyon' },
   { icon: 'eye-off-outline', text: 'Reklamsız deneyim' },
 ];

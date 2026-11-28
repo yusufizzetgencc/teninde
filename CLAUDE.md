@@ -101,7 +101,17 @@ Kullanıcının boş bıraktığı kriterler tüm parfümlere aynı nötr krediy
 
 **Öğrenen motor (`engine/learning.ts`)** — uygulama her kullanıcının kendi davranışından öğrenir; AGIRLIKLAR'ın dışında, üstüne eklenir:
 - Sinyaller (yarı ömür 60 gün): Sevdim +2.5 / Sevmedim −2.5, dolapta +2, favori +1, günün kokusu +1 (etkinlikle), akşam puanı −2…+2, iltifat +1, "Başka" ile geçme −0.4 (`LEARNING` deposu).
-- Öğrenilenler: aile ve nota yatkınlığı, **ten kalibrasyonu** (akşam kalıcılık kaydı − motorun tahmini, aile başına en az 2 kayıt, az kayıtta sıfıra çekilir), etkinliğe göre aile tercihi, iltifat/yüksek puan alan parfümler.
+- **Tüm sinyal kaynakları ücretsiz kullanıcıda da çalışır.** Ten kalibrasyonunun iki kaynağı vardır, ikisi de ücretsizdir: akşam değerlendirmesi (`/diary`, ağırlık 1) ve **Teninde Lab** (`/lab`, ağırlık `LAB_AGIRLIK` = 2 kayıt). Bu yüzden ikisi de kilitlenmez (bkz. Bölüm 9.2).
+
+**Teninde Lab (`engine/lab.ts` + `/lab`)** — ten kimyası vaadini anket tahmininden gerçek ölçüme taşır:
+- Kullanıcı parfümü sıkar ve test başlatır (fıs sayısı 1–10, uygulama yerleri, ortam). Uygulama **1/3/6/9. saatte** (`LAB_KONTROL_SAATLERI`) "şu an ne kadar hissediyorsunuz?" diye sorar; cevap 0–4 (`LabSeviye`).
+- `kisiselKalicilikSaati`: seviye ≥1 olan **son** gözlem ile ondan sonraki **ilk 0** arasında interpolasyon (`t = a + (b−a)·(son−0.5)/son`). Bitiş gözlemi yoksa sonuç **alt sınırdır** (`kalicilikAltSinirMi`).
+- **Koku körlüğü:** insan kendi kokusuna alışır. `baskasiFarkEtti` işaretli gözlem, kullanıcı 0 dese bile seviye 1 sayılır.
+- Ölçek köprüsü `SAAT_OLCEGI` (1→1,5 sa … 5→9,5 sa): Lab'ın saat sonucu `saatiKalicilik` ile akşam değerlendirmesinin 1–5 ölçeğine çevrilir, kalibrasyon ikisini aynı havuzda toplar. `beklenenKalicilik` artık `perfume-chemistry.ts`'tedir (learning.ts'ten de dışa verilir; lab ↔ learning döngüsü olmasın diye).
+- Yalnızca kıyafete sıkılan test kalibrasyona **girmez** (kumaşı ölçer, teni değil — Bölüm 3.1'deki kuralın aynısı).
+- Lab testi `sinyalSayisi`'nı artırır (güven) ama zevk tarafına dokunmaz. **Tavanlar değişmedi:** ten payı ±5, toplam ±`OGRENME_MAX` (15).
+- Dürüstlük: ekranda "Telefon kokuyu ölçmez; bu sizin gözlemlerinizdir." yazar, sonuçlar "~" ile sunulur.
+- Öğrenilenler: aile ve nota yatkınlığı, **ten kalibrasyonu** (gözlenen kalıcılık − motorun tahmini; kaynak: akşam kaydı ×1 ve Lab testi ×`LAB_AGIRLIK`, aile başına en az `KALIBRASYON_MIN`=2 ağırlık, az kayıtta sıfıra çekilir), etkinliğe göre aile tercihi, iltifat/yüksek puan alan parfümler.
 - Etki (`ogrenmeDuzeltmesi`): zevk ±9, ten ±5, bağlam ±3, iltifat benzerliği +3; toplam **±15** (`OGRENME_MAX`). Güven n/(n+10) ile ölçeklenir. Ten kalibrasyonu gerekçesi `ten: true` olarak ilk sıraya çıkabilir; kısa kalma "Kayıtlarınız" uyarısıdır.
 - Model `AppContext` içinde kurulur ve `zevk` (ZevkBaglami.ogrenme) ile tüm ekranlara geçer; ekranlarda `zevkBaglami(...)` yeniden kurma, `useApp().zevk` kullan. `gununSecimi` etkinliği bağlama ekler.
 - `/learned` "Sizden öğrendiklerim": tespitler (en az 3 kayıt) + "Bu doğru değil" (reddedilen kimlikler etkiyi tamamen kaldırır) + "Geri getir".
@@ -136,6 +146,7 @@ Sonuç ekranı sadece parfüm adı+görsel göstermemeli. Her öneri için:
   advisor.ts             // Koku Danışmanı: soruyuAyristir (Türkçe niyet: kendim/hediye/benzer/parfum/karsilastir/bilgi/ben) + danismanCevabi; sohbet hafızası (durum → onceki, niyetiBirlestir), kişisel cümleler (öğrenen motor, dolap, son kullanım, hava), kart notları birbirini tekrarlamaz
   friend.ts              // Arkadaş uyumu: profilKodu/kodCoz ("TEN1-"+base64url), kokuUyumu
   context.ts             // Arama bağlamı: etkinTercihler(profil, bağlam, tarih) — mevsim otomatik, amaç/ortam/yoğunluk geçici
+  lab.ts                 // Teninde Lab: kisiselKalicilikSaati (interpolasyon + koku körlüğü), kalicilikSaati/saatiKalicilik (1–5 ↔ saat), labOzeti, labFisKarsilastirmasi
 /types/index.ts          // Tüm tipler (Parfum, UserPreferences, TenProfili…)
 /__tests__/engine.test.ts
 ```
@@ -165,8 +176,9 @@ Bu modüller pure function olmalı (yan etkisiz), böylece Jest ile kolayca test
 | `(tabs)/favorites` **Koleksiyon** | Dolabım (varsayılan) / Favori / Listeler (`?sekme=`); her sekmede vitrin (`components/collection/Showcase`: raf + aile dağılımı + özet) ve 2 sütunlu ızgara, listeler albüm kapağı, kesik çizgili "ekle" kutusu |
 | `(tabs)/profile` **Profil** | Yalnızca "siz": ten profili, zevkiniz (netlik, sevdikleriniz, Sizden öğrendiklerim), tercihler, kısa istatistik. Sağ üstteki dişli → `/settings` |
 | `/parfum/[id]` | Sabit üst bar (geri · kaydırınca parfüm adı · favori · "⋯" menüsü) · uyum + en güçlü 2 gerekçe + TEK ana eylem (dolapta değilse "Dolabıma ekle", dolaptaysa "Bugün bunu sıktım") ve "⋯" menüsü (karşılaştır, mağaza listesi, koleksiyon, paylaş, dolap ayrıntısı), "Denediniz mi?" tek satır, nota piramidi tek kart, "Karakter ve performans" ile "Nereden alınır?" açılır-kapanır, benzerleri sekmeli tek liste (En benzer / Daha uygun fiyatlı) |
+| `/lab` | **Teninde Lab** — kalıcılık testi: açık test kartı (sayaç, sıradaki kontrol, 0–4 hızlı seviye, "başkası fark etti"), parfüm başına "sizde ~7,5 sa · motor tahmini 6 sa", eğri (react-native-svg). `?baslat=<parfumId>` test başlatma panelini açar, `?test=<id>` bildirimden gelir. Ücretsiz; Premium yalnızca eğri karşılaştırma ve fıs sayısı karşılaştırması |
 | `/compare` | Seçim + karşılaştırma tek ekranda (`?a=` ile ön seçim) |
-| `/diary` | **Koku Günlüğü** — eski Takvim + Günlük + Performans birleşti: bugün, akşam değerlendirmesi, takvim, ay özeti, "sizde en uzun kalanlar" |
+| `/diary` | **Koku Günlüğü** — eski Takvim + Günlük + Performans birleşti. **Ücretsiz:** bugünün kaydı + akşam değerlendirmesi (sınırsız; ekranın en üstünde, akşam bildirimi buraya düşer) ve bu ayın takvimi. **Premium:** takvimde ay değiştirme (geçmiş aylar), ay özeti, "sizde en uzun kalanlar" |
 | `/layering`, `/gift`, `/mood`, `/spin` | Araçlar; hepsi ana motoru kullanır |
 | `/science` | Bilim ve yöntem: pH tahmininin sınırları, ağırlıklar, kaynaklar |
 | `/similar` | **Benzerini bul**: bir parfüm seç → en benzerleri + daha uygun benzerleri (ilk `FREE_SIMILAR_COUNT` ücretsiz) |
@@ -188,10 +200,10 @@ Araç listesi `constants/tools.ts` içinde tek yerde tanımlı (`grup` alanıyla
 - `constants/legal.ts`: gizlilik/koşullar/destek bağlantıları tek noktada.
 - `constants/shopping.ts`: mağaza arama bağlantıları (`STORES`, satış ortaklığı parametresi `affiliate` alanına), numune araması, **yaklaşık** fiyat kademeleri (`FIYAT_KADEMESI`). Ürün URL'si tutulmaz (kırık bağlantı olmaz).
 - `constants/noteGlossary.ts`: nota sözlüğü (`notaAciklamasi`). Katalogda yeni, tanıdık olmayan bir nota eklenirse buraya da açıklama ekle.
-- `services/notificationPlan.ts` (SAF, test edilir) + `services/notifications.ts` + `components/NotificationSync.tsx`: **yerel bildirim sistemi** (push/sunucu yok). Plan her açılışta ve veri değişince baştan kurulur; tüm kimlikler `teninde_` önekli (yalnızca onlar silinip yeniden kurulur). Türler: sabah (7 gün, saat 08–21 arasına sıkıştırılır, dolaptan isimli seçim), akşam 20:00, seri 21:00, haftalık pazar 19:00, aylık ayın 1'i 10:00, azalan (şişe ≤%15, anında, bir kez — `azalanBildirildi`). Sessiz saat 22–08. Dokununca `data.url` ile ekran açılır. Ücretsiz deneme hatırlatması `abonelik_deneme_hatirlatma` kimliğiyle ayrıdır (plan yenilenirken silinmez).
+- `services/notificationPlan.ts` (SAF, test edilir) + `services/notifications.ts` + `components/NotificationSync.tsx`: **yerel bildirim sistemi** (push/sunucu yok). Plan her açılışta ve veri değişince baştan kurulur; tüm kimlikler `teninde_` önekli (yalnızca onlar silinip yeniden kurulur). Türler: sabah (7 gün, saat 08–21 arasına sıkıştırılır, dolaptan isimli seçim), akşam 20:00, seri 21:00, haftalık pazar 19:00, aylık ayın 1'i 10:00, azalan (şişe ≤%15, anında, bir kez — `azalanBildirildi`). Sessiz saat 22–08. Dokununca `data.url` ile ekran açılır. Ücretsiz deneme hatırlatması `abonelik_deneme_hatirlatma` kimliğiyle ayrıdır (plan yenilenirken silinmez). **Lab kontrolleri de ayrıdır:** `labBildirimPlani` (SAF) `lab_<testId>_<saat>` kimlikli bildirimler üretir, `syncLabChecks`/`cancelLabChecks` yalnızca bu öneki yönetir — `teninde_` planı her açılışta silinip kurulduğu için Lab oraya konsaydı testin ortasında kaybolurdu. Sessiz saate (22–08) düşen kontroller atlanır, **ilki ertesi sabah 08:00'e kaydırılır**; gözlem kaydedilirken nominal saat değil GERÇEK geçen süre yazıldığı için kaydırma sonucu bozmaz. Dokununca `/lab?test=<id>` açılır.
 - `services/analytics.ts`: anonim PostHog (`EXPO_PUBLIC_POSTHOG_KEY`, isteğe bağlı `EXPO_PUBLIC_POSTHOG_HOST`). Anahtar yoksa hiçbir şey gönderilmez; anonim id, `$process_person_profile:false`, kullanıcı Profil → Veri'den kapatabilir. Olaylara isim, cevap ya da parfüm listesi KOYMA; yalnızca sayım/kategori.
 - `services/widgetPlan.ts` (SAF) + `services/widget.ts` + `targets/widget/` (SwiftUI, `@bacons/apple-targets`): iOS widget. Veri App Group `group.com.teninde.app` içine `teninde_widget` JSON'u olarak yazılır (7 günün seçimi önceden); Bugün ekranı gösterdiği öneriyi `setWidgetTodayPick` ile bildirir. `targets/widget/expo-target.config.js` veya `app.json` değişirse `npx expo prebuild --clean` gerekir (CocoaPods için `LANG=en_US.UTF-8`). Widget renkleri Swift içinde tanımlı (`renk(açık, koyu)`); bu eklenti sürümünde `colors` ile üretilen colorset'ler boş çıktığı için asset kataloğu kullanılmaz. Bildirim verisinde `zaman` (ms) tutulur; planlananlar listesi tarihi buradan okur.
-- `services/storage.ts`: `getTryList/saveTryList` (Mağaza modu), `loadWardrobe/saveWardrobe` (Dolabım), `loadTodayPlan/saveTodayPlan`, `loadFriends/saveFriends`, `exportBackup/importBackup` (yedek metni; abonelik önbelleği ve ücretsiz sayaçlar dahil edilmez). Geri yüklemeden sonra `AppContext.reloadFromStorage()` çağrılır.
+- `services/storage.ts`: `getTryList/saveTryList` (Mağaza modu), `loadWardrobe/saveWardrobe` (Dolabım), `loadTodayPlan/saveTodayPlan`, `loadFriends/saveFriends`, `loadLab/saveLab` (Teninde Lab testleri), `exportBackup/importBackup` (yedek metni; abonelik önbelleği ve ücretsiz sayaçlar dahil edilmez). Geri yüklemeden sonra `AppContext.reloadFromStorage()` çağrılır.
 
 ---
 
@@ -317,18 +329,19 @@ constants/premiumLimits.ts        // Tüm ücretsiz kullanım limitleri tek nokt
 | `FREE_FAVORITE_LIMIT` | 5 | En fazla 5 favori parfüm |
 | `FREE_COLLECTION_LIMIT` | 5 | En fazla 5 koleksiyon oluşturulabilir |
 | `FREE_COLLECTION_PARFUM_LIMIT` | 3 | Koleksiyon başına en fazla 3 parfüm |
-| `FREE_JOURNAL_COUNT` | 3 | En fazla 3 günlük (journal) kaydı |
 | `FREE_SIMILAR_COUNT` | 3 | "Benzerini bul" ekranında ilk 3 sonuç açık, gerisi kilitli |
 | `FREE_ADVISOR_COUNT` | 3 | Koku Danışmanı'na ömür boyu 3 ücretsiz soru |
 
-Premium'a ayrıca kilitli: dolap analizi + sıradaki alım (`WardrobeTab`, `LockedFeatureOverlay`), aylık raporun ayrıntıları ve hikâye kartı. Ücretsiz: Dolabım, günün seçimi, seri koruma, bildirimler, widget, arkadaş uyumu.
+Premium'a ayrıca kilitli: dolap analizi + sıradaki alım (`WardrobeTab`, `LockedFeatureOverlay`), aylık raporun ayrıntıları ve hikâye kartı, Koku Günlüğü'nde geçmiş aylar + ay özeti + "sizde en uzun kalanlar", Teninde Lab'da eğri karşılaştırma + fıs sayısı karşılaştırması. Ücretsiz: Dolabım, günün seçimi, **akşam değerlendirmesi**, **Teninde Lab testi ve sonucu**, seri koruma, bildirimler, widget, arkadaş uyumu.
+
+**Akşam değerlendirmesi ve Teninde Lab bilinçli olarak sınırsız ve ücretsizdir** (sayaç yok, `FREE_JOURNAL_COUNT` kaldırıldı): öğrenen motorun ten kalibrasyonu (`engine/learning.ts → kisiselModel.kalicilik`) yalnızca `PerformanceLog` ve `LabTesti` kayıtlarından beslenir; bunlar da yalnızca `/diary` ve `/lab`'da girilir. Kilitlenirse uygulamanın asıl farkı (ten öğrenmesi) ücretsiz kullanıcıda hiç çalışmaz. Buraya bir limit/paywall eklemeyin; `__tests__/engine.test.ts → "akşam değerlendirmesi ücretsizdir"` bu kuralı test eder.
 
 **Ödeme ekranı:** `product.introPrice.price === 0` olan pakette deneme süresi gösterilir ("N gün ücretsiz dene", deneme takvimi, deneme sonrası fiyat), deneme ≥3 gün ise bitişe 2 gün kala yerel hatırlatma planlanır. Deneme süresi App Store Connect'te "Introductory Offer → Free" olarak tanımlanır; kodda gün sayısı sabitlenmez.
 
 Limitlerin sayaç/hafıza verisi `services/storage.ts` üzerinden AsyncStorage'da tutulur (`@teninde_compare_count`, `@teninde_free_viewed_parfums` vb.) — bu yüzden kullanıcı o an abone olmasa bile kilitli öğeler (örn. sonuç listesi, görüntülenen parfüm detayları) kalıcıdır; sonradan abone olduğunda profil sayfasından ("Önerilerimi Gör") aynı listeye erişip kilidi açık görebilir.
 
 ### 9.3 Tamamen Premium'a Kilitli Modüller
-Premium araçlar (Koku Günlüğü, Mood, Katmanlama, Hediye Asistanı, Şans Çarkı vb.; liste `constants/tools.ts`) abone olmadan **açılmaz** — Bugün ve `/tools` ekranında karta dokunmak doğrudan paywall'ı tetikler (`requirePremium`). Bu ekranların kendi içinde de (örn. `layering.tsx` içindeki teaser+kilit mantığı) ayrıca bir gating katmanı vardır; bu, ekrana başka bir yoldan (deep link vb.) ulaşılırsa diye ikinci bir savunma hattıdır, kaldırılmamalı.
+Premium araçlar (Mood, Katmanlama, Hediye Asistanı, Şans Çarkı vb.; liste `constants/tools.ts`, `premium: true`) abone olmadan **açılmaz** — Bugün ve `/tools` ekranında karta dokunmak doğrudan paywall'ı tetikler (`requirePremium`). Bu ekranların kendi içinde de (örn. `layering.tsx` içindeki teaser+kilit mantığı) ayrıca bir gating katmanı vardır; bu, ekrana başka bir yoldan (deep link vb.) ulaşılırsa diye ikinci bir savunma hattıdır, kaldırılmamalı.
 
 Reklamla ilişkisi: Ücretsiz kullanıcı onboarding sonrası `ad-loading.tsx`'te rewarded reklamı görmeye devam eder; premium kullanıcı bu ekranı tamamen atlayıp doğrudan sonuçlara gider.
 

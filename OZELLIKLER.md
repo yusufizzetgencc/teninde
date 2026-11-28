@@ -27,7 +27,7 @@ Teknik ayrıntılar (dosyalar, algoritma ağırlıkları) için `CLAUDE.md`'ye b
 | "Neden bu parfüm?" gerekçeleri | ✅ | Her önerinin ten kaynaklı gerekçesi önce gösterilir. |
 | Öğrenen öneriler (zevkiniz) | ✅ | Denediğiniz parfümlere "Sevdim / Sevmedim" deyin: sevdiklerinize benzeyenler en fazla +10 puan alır, sevmediklerinize benzeyenler en fazla −12 puan kaybeder ve uyarı görürsünüz. |
 | Bugüne özel 3 öneri | ✅ | Mevsim, saat ve gerçek hava durumuna göre. |
-| Sizi öğrenen öneriler | ✅ | Uygulama kendi kayıtlarınızdan öğrenir: akşam "teninizde ne kadar kaldı?" kayıtlarıyla ten tahminini düzeltir (ör. "Odunsular teninizde tahminimizden ~4 saat uzun kalıyor"), sık seçtiğiniz aileleri, hangi gün ne seçtiğinizi ve iltifat aldığınız parfümleri öğrenir; benzerlerini öne alır. Etkisi en fazla ±15 puan, ten profiliniz belirleyici kalır. Hepsi cihazda. |
+| Sizi öğrenen öneriler | ✅ | Uygulama kendi kayıtlarınızdan öğrenir: akşam "teninizde ne kadar kaldı?" kayıtları ve Teninde Lab testleriyle (bir test iki akşam kaydı kadar sayılır) ten tahminini düzeltir (ör. "Odunsular teninizde tahminimizden ~4 saat uzun kalıyor"), sık seçtiğiniz aileleri, hangi gün ne seçtiğinizi ve iltifat aldığınız parfümleri öğrenir; benzerlerini öne alır. Etkisi en fazla ±15 puan, ten profiliniz belirleyici kalır. Hepsi cihazda. |
 | Sizden öğrendiklerim | ✅ | Profil → Zevkiniz: öğrenme düzeyi ve tespitler, her biri kaç kayda dayandığıyla. Yanlışsa "Bu doğru değil" ile kaldırılır, istenirse geri getirilir. Uygulamayı nasıl eğiteceğiniz de burada. |
 
 ## 3. Keşfet
@@ -66,7 +66,8 @@ Bugün ekranı durumunuza göre en fazla 4 aracı gösterir (ör. dolabınız bo
 | Benzerini bul | ◐ | "Bunu seviyorum, benzerini bul": ilk 3 sonuç ücretsiz, tamamı Premium. |
 | Mağaza modu | ✅ | Denenecekler listesi (bana uygun 3'ü tek dokunuşla ekle), mağazada işaretle, sevdim/sevmedim, deneme rehberi. |
 | Karşılaştır | ◐ | 1 ücretsiz karşılaştırma. |
-| Koku Günlüğü | ⭐ | Takvim, akşam değerlendirmesi, kalıcılık kayıtları, ay özeti. |
+| Teninde Lab | ◐ | **Kalıcılık testi:** parfümü sıkın, testi başlatın; 1., 3., 6. ve 9. saatte "şu an ne kadar hissediyorsunuz?" diye soralım (bildirimle, tek dokunuş). Sonunda kendi kalıcılık eğriniz ve "sizde ~7,5 sa · motor tahmini 6 sa" karşılaştırması çıkar. Kendi burnunuz kokuya alışır; "başkası fark etti" işaretlerseniz bunu hesaba katarız. Test ve sonuç ücretsiz; iki parfümün eğrisini üst üste koymak ve aynı parfümü farklı fıs sayısıyla karşılaştırmak Premium. |
+| Koku Günlüğü | ◐ | **Akşam değerlendirmesi ücretsiz ve sınırsız:** "teninizde ne kadar kaldı?", iltifat, puan ve not — uygulamanın teninizi öğrenmesi buna dayanır. Bu ayın takvimi de açık. Premium: geçmiş aylar, ay özeti ve "sizde en uzun kalanlar" sıralaması. |
 | Katmanlama | ⭐ | İki parfümü birlikte kullanma önerileri (ilk öneri açık). |
 | Hediye Asistanı | ⭐ | Başkası için parfüm (ilk öneri açık). |
 | Ruh Hali | ⭐ | Bugünkü hissinize göre (ilk öneri açık). |
@@ -82,6 +83,8 @@ Bugün ekranı durumunuza göre en fazla 4 aracı gösterir (ör. dolabınız bo
 | "Bugün ne var?" | ✅ | Günlük / İş / Buluşma / Özel gün / Spor / Evde. Seçim gün boyu hatırlanır. |
 | Dolabınızdan bugün için | ✅ | Ten (%40), etkinlik (%25), hava (%20) ve çeşitlilik (%15) ile dolaptan seçim, iki gerekçesiyle. "Başka" ile sıradaki seçenek; dolap boşsa katalogdan. |
 | Günün kokusu + seri | ✅ | Bugün ne sıktığınızı kaydedin, serinizi sürdürün. |
+| Kalıcılık testi (Teninde Lab) | ✅ | Bugünün kokusu kartından ya da parfüm sayfasındaki "⋯" menüsünden başlatılır. Kaç fıs, nereye ve hangi ortam sorulur; gün içinde dört kez kısa bir soru gelir. Telefon kokuyu ölçmez — bunlar sizin gözlemlerinizdir, sonuçlar yaklaşıktır. |
+| Akşam değerlendirmesi | ✅ | Akşam 20:00'de sorarız: teninizde ne kadar kaldı, iltifat aldınız mı, ne kadar sevdiniz? Sınırsız ve ücretsiz — uygulamanın ten tahminini düzelttiği tek yer burasıdır. Kayıt sayısını Profil → Sizden öğrendiklerim'de görürsünüz. |
 | Seri koruma | ✅ | Haftada 1 koruma hakkı: bir günü atlarsanız seri bozulmaz. Hak her pazartesi yenilenir. |
 | Gerçek hava durumu | ✅ | Konumunuza göre sıcaklık/nem ve aile önerisi (Open-Meteo). |
 | Koku hafızası / aylık rapor | ◐ | Ay ay: kaç gün kayıt, farklı parfüm, ortalama kalıcılık, iltifat sayısı, en aktif gün (ücretsiz). Premium: ayın kokusu, aile dağılımı, "teninizde" tespitleri (ör. "Odunsular sizde ortalamadan 2 saat uzun kalıyor"), mevsimlerin kokuları ve 9:16 hikâye kartı paylaşımı. |
@@ -96,7 +99,8 @@ Tüm bildirimler **cihazda planlanır** (sunucu/push yok, kişisel veri gönderi
 | Bildirim | Ne zaman | İçerik |
 |---|---|---|
 | Sabah önerisi | Her gün seçilen saatte (08:00–10:30) | Dolabınızdan o günün seçimi isimle: "Yusuf, bugün Terre d'Hermès" + gerekçe. Bugün zaten kayıt varsa gönderilmez. 7 gün önceden planlanır, art arda aynı parfüm önerilmez. |
-| Akşam değerlendirmesi | Kayıt olan gün 20:00 | "X teninizde ne kadar kaldı?" → günlük |
+| Akşam değerlendirmesi | Kayıt olan gün 20:00 | "X teninizde ne kadar kaldı?" → günlük (ücretsiz; doğrudan değerlendirme kartı açılır) |
+| Lab kontrolü | Açık testte sıkıştan 1, 3, 6 ve 9 saat sonra | "Şu an kokuyu ne kadar hissediyorsunuz?" → tek dokunuşla 0–4. Gece yarısına denk gelen kontrol ertesi sabah 08:00'e kayar. |
 | Seri hatırlatması | Seri ≥ 2 ve kayıt yoksa 21:00 | "5 günlük seriniz bitmesin" |
 | Haftalık özet | Pazar 19:00 | Haftada kaç gün, en çok hangi parfüm |
 | Aylık rapor | Ayın 1'i 10:00 | "Kasım koku raporunuz hazır" → rapor |
@@ -114,7 +118,7 @@ Tüm bildirimler **cihazda planlanır** (sunucu/push yok, kişisel veri gönderi
 
 ## 9. Abonelik
 
-- Premium: tüm eşleşmeler, sınırsız Koku Danışmanı, dolap analizi, aylık rapor ayrıntıları + hikâye kartı, sınırsız detay/benzer/karşılaştırma/favori/koleksiyon, tüm araçlar, reklamsız.
+- Premium: tüm eşleşmeler, sınırsız Koku Danışmanı, dolap analizi, aylık rapor ayrıntıları + hikâye kartı, Koku Günlüğü'nde geçmiş aylar + ay özeti + en uzun kalanlar, Lab'da eğri karşılaştırma + fıs sayısı karşılaştırması, sınırsız detay/benzer/karşılaştırma/favori/koleksiyon, kalan araçlar, reklamsız.
 - Mağazada ücretsiz deneme tanımlıysa ödeme ekranında "7 gün ücretsiz dene" görünür; deneme takvimi (bugün / bitişe 2 gün kala hatırlatma / ücretin başladığı gün) ve deneme sonrası fiyat açıkça yazılır. Yıllık pakette aylık karşılığı gösterilir.
 - Ücretsiz kullanıcı onboarding sonrası ödüllü reklam görür.
 - Ödeme yalnızca App Store / Google Play üzerinden (RevenueCat).
@@ -129,7 +133,8 @@ Tüm bildirimler **cihazda planlanır** (sunucu/push yok, kişisel veri gönderi
 | Koleksiyon | 5 (her biri en fazla 3 parfüm) |
 | Benzerini bul | ilk 3 sonuç |
 | Koku Danışmanı | 3 soru |
-| Günlük kaydı | 3 |
+| Akşam değerlendirmesi | sınırsız (ücretsiz) |
+| Kalıcılık testi (Lab) | sınırsız (ücretsiz) |
 
 ### Premium özellikleri geliştirmede denemek
 Geliştirme sürümünde (Metro'ya bağlı uygulama) **Profil → Geliştirici → "Premium'u test et"** anahtarını açın. Bütün kilitler açılır, kapatınca geri gelir.

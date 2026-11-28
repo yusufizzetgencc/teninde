@@ -6,7 +6,7 @@
 import { clearWidget } from '@/services/widget';
 import { toLocalDateKey } from '@/utils/date';
 import parfumData from '@/data/parfumler.json';
-import { AramaBaglami, etkinTercihler, getEffectivePH, getPHAraligi, getRecommendationsPure, hesaplaParfumPHSkoruPure, hesaplaPHPure, kisiselModel, KisiselModel, seriGuncelle, zenginlestirParfum, ZevkBaglami, zevkBaglami } from '@/engine';
+import { AramaBaglami, etkinTercihler, gecenSaat, getEffectivePH, getPHAraligi, getRecommendationsPure, hesaplaParfumPHSkoruPure, hesaplaPHPure, kisiselModel, KisiselModel, seriGuncelle, zenginlestirParfum, ZevkBaglami, zevkBaglami } from '@/engine';
 import { hapticSuccess } from '@/utils/haptics';
 import {
   addPerformanceLog,
@@ -21,9 +21,11 @@ import {
   deleteCollection,
   loadAllUserDataExtended,
   LearningState,
+  loadLab,
   loadLearning,
   loadTodayPlan,
   loadWardrobe,
+  saveLab,
   saveLearning,
   saveWardrobe,
   RecentlyViewedItem,
@@ -39,6 +41,10 @@ import {
 import {
   Etkinlik,
   KokuTipi,
+  LabOrtam,
+  LabSeviye,
+  LabTesti,
+  LabUygulamaYeri,
   MonthlyStats,
   Parfum,
   ParfumPHSkor,
@@ -162,6 +168,16 @@ interface AppContextType {
   wardrobeParfums: Parfum[];
   logPerformance: (parfumId: string, data: Omit<PerformanceLog, 'id' | 'createdAt' | 'parfumId'>) => Promise<void>;
   getMonthlyStats: (month: number, year: number) => MonthlyStats;
+
+  // ============ TENİNDE LAB ============
+  /** Kişisel kalıcılık testleri (engine/lab.ts); en yeni başta */
+  labTestleri: LabTesti[];
+  /** Yeni test başlatır (aynı anda tek açık test olur) ve testi döner */
+  labBaslat: (parfumId: string, detay: { fisSayisi: number; uygulamaYerleri: LabUygulamaYeri[]; ortam: LabOrtam }) => Promise<LabTesti>;
+  /** Gözlem ekler/günceller; saat verilmezse testin başlangıcından bu yana geçen gerçek süre kullanılır */
+  labGozlemEkle: (testId: string, seviye: LabSeviye, opts?: { saat?: number; baskasiFarkEtti?: boolean }) => Promise<void>;
+  labBitir: (testId: string) => Promise<void>;
+  labSil: (testId: string) => Promise<void>;
 }
 
 const defaultPHInfo: UserPHInfo = {
@@ -250,6 +266,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [performanceLogs, setPerformanceLogs] = useState<PerformanceLog[]>([]);
   const [wardrobe, setWardrobe] = useState<WardrobeItem[]>([]);
   const [learning, setLearning] = useState<LearningState>({ gecilenler: [], reddedilen: [] });
+  const [labTestleri, setLabTestleri] = useState<LabTesti[]>([]);
   
   const todaySotd = useMemo(() => {
     const today = toLocalDateKey();
@@ -290,7 +307,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setPerformanceLogs(storedData.performanceLogs || []);
         setWardrobe(await loadWardrobe());
         setLearning(await loadLearning());
-        
+        setLabTestleri(await loadLab());
+
         setIsDataLoaded(true);
       } catch (error) {
         console.error('[AppContext] Veri yükleme hatası:', error);
@@ -536,6 +554,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPerformanceLogs([]);
     setLearning({ gecilenler: [], reddedilen: [] });
     setWardrobe([]);
+    setLabTestleri([]);
   }, []);
 
   const refreshData = useCallback(async (): Promise<void> => {
@@ -571,8 +590,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     gunluk: sotdHistory.map(s => ({ parfumId: s.parfumId, date: s.date, etkinlik: s.etkinlik })),
     degerlendirmeler: performanceLogs,
     gecilenler: learning.gecilenler,
+    labTestleri,
     reddedilen: learning.reddedilen,
-  }), [parfumler, preferences, wardrobe, favorites, sotdHistory, performanceLogs, learning]);
+  }), [parfumler, preferences, wardrobe, favorites, sotdHistory, performanceLogs, learning, labTestleri]);
 
   const zevk = useMemo(() => zevkBaglami(parfumler, preferences, ogrenme), [parfumler, preferences, ogrenme]);
 
@@ -649,6 +669,51 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     return { korumaKullanildi };
   }, [sotdHistory, streakData]);
+
+  // ============ TENİNDE LAB ============
+  // Testler yalnızca burada yazılır; puanlama/okuma tarafı engine/lab.ts'in saf fonksiyonlarını kullanır.
+  const labYaz = useCallback((guncelle: (prev: LabTesti[]) => LabTesti[]) => {
+    setLabTestleri(prev => {
+      const next = guncelle(prev);
+      saveLab(next);
+      return next;
+    });
+  }, []);
+
+  const labBaslat = useCallback(async (parfumId: string, detay: { fisSayisi: number; uygulamaYerleri: LabUygulamaYeri[]; ortam: LabOrtam }): Promise<LabTesti> => {
+    const test: LabTesti = {
+      id: `lab_${Date.now()}`,
+      parfumId,
+      baslangic: new Date().toISOString(),
+      fisSayisi: Math.max(1, Math.min(10, Math.round(detay.fisSayisi))),
+      uygulamaYerleri: detay.uygulamaYerleri,
+      ortam: detay.ortam,
+      gozlemler: [],
+      bitti: false,
+    };
+    // Aynı anda tek açık test: öncekiler kapatılır (kullanıcı iki kokuyu aynı anda ölçemez)
+    labYaz(prev => [test, ...prev.map(t => (t.bitti ? t : { ...t, bitti: true }))]);
+    return test;
+  }, [labYaz]);
+
+  const labGozlemEkle = useCallback(async (testId: string, seviye: LabSeviye, opts?: { saat?: number; baskasiFarkEtti?: boolean }) => {
+    labYaz(prev => prev.map(t => {
+      if (t.id !== testId) return t;
+      // Saat verilmezse GERÇEK geçen süre yazılır: bildirim sessiz saatten kaydırılmış olsa bile sonuç doğru kalır
+      const saat = opts?.saat ?? Math.round(gecenSaat(t) * 2) / 2;
+      const gozlem = { saat, seviye, ...(opts?.baskasiFarkEtti ? { baskasiFarkEtti: true } : {}) };
+      const digerleri = t.gozlemler.filter(o => Math.abs(o.saat - saat) > 0.4);
+      return { ...t, gozlemler: [...digerleri, gozlem].sort((a, b) => a.saat - b.saat) };
+    }));
+  }, [labYaz]);
+
+  const labBitir = useCallback(async (testId: string) => {
+    labYaz(prev => prev.map(t => (t.id === testId ? { ...t, bitti: true } : t)));
+  }, [labYaz]);
+
+  const labSil = useCallback(async (testId: string) => {
+    labYaz(prev => prev.filter(t => t.id !== testId));
+  }, [labYaz]);
 
   // ============ DOLABIM ============
   const isInWardrobe = useCallback((parfumId: string) => wardrobe.some(w => w.parfumId === parfumId), [wardrobe]);
@@ -857,6 +922,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         wardrobeParfums,
         logPerformance,
         getMonthlyStats,
+        labTestleri,
+        labBaslat,
+        labGozlemEkle,
+        labBitir,
+        labSil,
       }}
     >
       {children}
