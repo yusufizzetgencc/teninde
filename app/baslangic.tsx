@@ -10,6 +10,7 @@ import { PerfumePicker } from '@/components/kit/PerfumePicker';
 import { BorderRadius, Spacing } from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
 import { track } from '@/services/analytics';
+import { loadNotificationPreferences } from '@/services/storage';
 import type { RehberYolu } from '@/services/guidePlan';
 import { hapticLight } from '@/utils/haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,11 +26,13 @@ export default function BaslangicScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const sec = (y: RehberYolu) => { hapticLight(); setYol(y); };
-  const devam = () => {
+  const devam = async () => {
     if (!yol) return;
     rehberGuncelle({ yol });
     track('guide_path', { yol, dolap: wardrobeParfums.length });
-    router.replace('/ad-loading');
+    // Bildirimler kapalıysa önce neden istediğimizi anlatan izin ekranı (/bildirim-izni); açıksa doğrudan analize
+    const acik = (await loadNotificationPreferences()).enabled;
+    router.replace(acik ? '/ad-loading' : '/bildirim-izni');
   };
 
   return (

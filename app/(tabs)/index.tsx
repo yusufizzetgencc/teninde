@@ -24,7 +24,8 @@ import { aylikRapor, AY_ADLARI, ETKINLIK_ETIKET, getEffectivePH, gununSecimi, se
 import { usePremiumGate } from '@/hooks/use-premium-gate';
 import { track } from '@/services/analytics';
 import { getDailyPicks, greeting } from '@/services/dailyRecommendation';
-import { getTryList, loadTodayPlan, saveTodayPlan, TryItem } from '@/services/storage';
+import { getTryList, loadNotificationPreferences, loadTodayPlan, saveTodayPlan, TryItem } from '@/services/storage';
+import { bildirimleriAc } from '@/services/notifications';
 import { kisisellikYuzdesi, rehberAdimlari, rehberGorunur, RehberYolu } from '@/services/guidePlan';
 import { profilDoluluk } from '@/constants/questions';
 import { DayRhythm } from '@/components/today/DayRhythm';
@@ -61,6 +62,15 @@ export default function TodayScreen() {
   // Mağaza modu listesi: rehberin "parfümü yok" yolu bunu izler (ekrana her dönüşte tazelenir)
   const [denenecekler, setDenenecekler] = useState<TryItem[]>([]);
   useFocusEffect(useCallback(() => { getTryList().then(setDenenecekler); }, []));
+  // Bildirimler kapalıysa "Günün ritmi" altında davet (kapatılırsa yalnızca bu oturum için gizlenir)
+  const [bildirimAcik, setBildirimAcik] = useState<boolean | null>(null);
+  const [davetKapali, setDavetKapali] = useState(false);
+  useFocusEffect(useCallback(() => { loadNotificationPreferences().then(p => setBildirimAcik(p.enabled)); }, []));
+  const bildirimDavet = async () => {
+    const sonuc = await bildirimleriAc();
+    track('notifications_prompt', { sonuc, yer: 'bugun' });
+    if (sonuc === 'acildi') { hapticSuccess(); setBildirimAcik(true); }
+  };
 
   const load = useCallback(async () => setWeather(await fetchWeather()), []);
   useEffect(() => { load(); }, [load]);
@@ -324,6 +334,19 @@ export default function TodayScreen() {
         ]}
       />
 
+      {bildirimAcik === false && !davetKapali ? (
+        <View style={[styles.davet, { backgroundColor: c.surface, borderColor: c.border }]}>
+          <View style={[styles.davetSimge, { backgroundColor: c.accentSoft }]}><Ionicons name="notifications-outline" size={18} color={c.accent} /></View>
+          <Pressable onPress={bildirimDavet} style={{ flex: 1 }} accessibilityRole="button">
+            <T variant="smallStrong">Bildirimleri açın</T>
+            <T variant="small" color="muted">Sabah önerisini ve akşam sorusunu kaçırmayın; gece hiç göndermeyiz.</T>
+          </Pressable>
+          <Pressable onPress={() => setDavetKapali(true)} hitSlop={10} accessibilityLabel="Daveti kapat">
+            <Ionicons name="close" size={18} color={c.inkSubtle} />
+          </Pressable>
+        </View>
+      ) : null}
+
       {/* Seri + bu ayın özeti */}
       <Card tone="alt" style={{ marginTop: Spacing.md }}>
         <View style={styles.row}>
@@ -419,5 +442,7 @@ const styles = StyleSheet.create({
   dot: { width: 5, height: 5, borderRadius: 3, marginTop: 9 },
   invite: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginTop: Spacing.lg, padding: Spacing.md, borderRadius: BorderRadius.md },
   month: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginTop: Spacing.md, paddingTop: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
+  davet: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginTop: Spacing.md, padding: Spacing.md, borderRadius: BorderRadius.md, borderWidth: StyleSheet.hairlineWidth },
+  davetSimge: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   streak: { width: 48, height: 48, borderRadius: 24, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 });

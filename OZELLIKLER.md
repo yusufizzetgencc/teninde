@@ -83,6 +83,7 @@ Tüm araçlar alt menüdeki **Tenindekiler** sekmesinde gruplu durur (Teninizi t
 | "Bugün ne var?" | ✅ | Günlük / İş / Buluşma / Özel gün / Spor / Evde — öneri kartının içinde; dokunur dokunmaz değişir. Seçim gün boyu hatırlanır. |
 | Parfümünüz var mı? | ✅ | Testin sonunda tek soru. "Evet" derseniz dolabınızı orada kurarsınız (atlanabilir); "Henüz yok" derseniz uygulama sizi keşfe yönlendirir. Sonradan değiştirilebilir. |
 | İlk adımlar | ✅ | Yeni kullanıcıya uygulamayı yaparak tanıtır, cevabınıza göre iki yol: parfümü olana dolap → ilk kayıt → kalıcılık testi → akşam değerlendirmesi; olmayana denenecekler listesi → mağazada dene → benzerini bul → danışmana sor. Her adım "Sonra" ile ertelenir; akşam ve Lab adımları yalnızca yapılabilecekleri anda açılır. "Önerileriniz %X kişisel" göstergesi her adımda artar. "Gizle" o an için kapatır, uygulama yeniden açılınca geri gelir; adımlar bitince ya da 14 gün sonra kaybolur. |
+| Bildirim izni | ✅ | Başlangıçta neden istediğimizi anlatan kısa ekran (atlanabilir); kapalıysa Bugün'de "Bildirimleri açın" daveti; kalıcılık testi başlatılırken de sorulur. |
 | Sekme ipuçları | ✅ | Keşfet, Tenindekiler, Dolabım ve Profil'e ilk girişte tek satırlık, kapatılabilir açıklama. |
 | Günün ritmi | ✅ | Sabah kaydet → gün içinde Lab kontrolü → akşam "ne kadar kaldı?". Biten adım işaretlenir, sıradaki vurgulanır. |
 | Dolabınızdan bugün için | ✅ | Ten (%40), etkinlik (%25), hava (%20) ve çeşitlilik (%15) ile dolaptan seçim, iki gerekçesiyle. "Başka" ile sıradaki seçenek; dolap boşsa katalogdan. |
@@ -108,6 +109,7 @@ Tüm bildirimler **cihazda planlanır** (sunucu/push yok, kişisel veri gönderi
 | Seri hatırlatması | Seri ≥ 2 ve kayıt yoksa 21:00 | "5 günlük seriniz bitmesin" |
 | Haftalık özet | Pazar 19:00 | Haftada kaç gün, en çok hangi parfüm |
 | Aylık rapor | Ayın 1'i 10:00 | "Kasım koku raporunuz hazır" → rapor |
+| Bir süre uğramazsanız | 7 ve 14 gün sonra 19:00 | Uygulamayı açmazsanız birer kez hatırlatır ("Teninize göre yeni öneriler"); sonrası sessiz. Sabah bildirimleri kapalıysa 3. gün de. Ayarlar'dan kapatılabilir. |
 | Parfümünüz azalıyor | Şişe %15'in altına inince, bir kez | Kalan % ve ~sıkış → parfüm detayı |
 | Deneme bitiyor | Ücretsiz deneme bitmeden 2 gün önce 10:00 | İptal yolu ve "devam ederseniz bir şey yapmanıza gerek yok" |
 

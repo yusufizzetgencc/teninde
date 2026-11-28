@@ -483,6 +483,8 @@ export interface NotificationPreferences {
   aylik?: boolean;
   /** Dolaptaki parfüm azalınca */
   azalan?: boolean;
+  /** Uygulama bir süre açılmazsa geri çağırma (7 / 14 gün) */
+  geri?: boolean;
   /** Teninde Lab: açık testin kontrol soruları (1/3/6/9 saat) */
   lab?: boolean;
 }

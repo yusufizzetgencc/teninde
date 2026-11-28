@@ -467,6 +467,7 @@ const defaultNotificationPrefs: NotificationPreferences = {
   aylik: true,
   azalan: true,
   lab: true,
+  geri: true,
   weatherSuggestions: true,
   specialDayReminders: true,
   dailyMoodCheck: false,

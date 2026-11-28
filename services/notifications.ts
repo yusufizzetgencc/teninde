@@ -11,7 +11,7 @@
  */
 import { LabTesti, NotificationPreferences, Parfum } from '@/types';
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { DeviceEventEmitter, Linking, Platform } from 'react-native';
 import { azalanMetni, bildirimPlani, LAB_ON_EK, labBildirimPlani, PlanGirdisi, PlanliBildirim } from './notificationPlan';
 import { loadNotificationPreferences, saveNotificationPreferences } from './storage';
 
@@ -56,6 +56,24 @@ export async function setNotificationsEnabled(on: boolean): Promise<boolean> {
   await saveNotificationPreferences({ ...current, enabled: on });
   if (!on) { await cancelAllTeninde(); await cancelLabChecks(); }
   return true;
+}
+
+/** NotificationSync bu olayı dinler ve planı hemen yeniden kurar */
+export const BILDIRIM_YENILE = 'teninde-bildirim-yenile';
+
+/**
+ * Kullanıcıya bildirim izni sorup açar (izin ekranı, Bugün daveti, Lab başlatma). Daha önce reddedildiyse
+ * iOS tekrar sormaz: o durumda telefonun Ayarlar sayfası açılır. Açılırsa plan hemen kurulur.
+ * Dönen değer: 'acildi' | 'reddedildi' | 'ayarlar'
+ */
+export async function bildirimleriAc(): Promise<'acildi' | 'reddedildi' | 'ayarlar'> {
+  if ((await getPermissionStatus()) === 'denied') {
+    await Linking.openSettings().catch(() => {});
+    return 'ayarlar';
+  }
+  const ok = await setNotificationsEnabled(true);
+  if (ok) DeviceEventEmitter.emit(BILDIRIM_YENILE);
+  return ok ? 'acildi' : 'reddedildi';
 }
 
 export async function updateNotificationPrefs(patch: Partial<NotificationPreferences>): Promise<NotificationPreferences> {

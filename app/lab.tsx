@@ -10,6 +10,8 @@
  * Ücretsiz: test başlatmak, gözlem girmek, sonucu ve eğriyi görmek.
  * Premium: iki parfümün eğrisini üst üste karşılaştırmak ve aynı parfümün farklı fıs sayısıyla sonuçları.
  */
+import { bildirimleriAc, getPermissionStatus } from '@/services/notifications';
+import { loadNotificationPreferences } from '@/services/storage';
 import { Button, Card, Chip, Divider, EmptyState, Header, Screen, Section, T, useTheme } from '@/components/kit';
 import { Bottle, brandCaps, PerfumeRow } from '@/components/kit/perfume';
 import { PerfumePicker } from '@/components/kit/PerfumePicker';
@@ -82,6 +84,9 @@ export default function LabScreen() {
 
   const baslat = async (detay: { fisSayisi: number; uygulamaYerleri: any; ortam: any }) => {
     if (!baslatilacak) return;
+    // Lab kontrolleri bildirimsiz çalışamaz: kapalıysa testi başlatırken izin istenir (reddedilse de test başlar)
+    // (daha önce reddedildiyse burada Ayarlar'a götürülmez; test akışı bölünmesin)
+    if (!(await loadNotificationPreferences()).enabled && (await getPermissionStatus()) !== 'denied') await bildirimleriAc();
     await labBaslat(baslatilacak.id, detay);
     hapticSuccess();
     track('lab_started', {});

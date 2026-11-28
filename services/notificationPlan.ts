@@ -11,6 +11,9 @@
  *  seri      Seri ≥ 2 ve bugün kayıt yoksa bugün 21:00'de seri hatırlatması (geçmişse yok).
  *  haftalik  Önümüzdeki pazar 19:00, son 7 günün özeti.
  *  aylik     Gelecek ayın 1'i 10:00, "<Ay> raporunuz hazır".
+ *  geri      Geri çağırma: uygulama açılmazsa 7 ve 14 gün sonra 19:00 (sabah bildirimleri kapalıysa 3. gün de).
+ *            Plan her açılışta baştan kurulduğu için kullanıcı uygulamayı açtıkça bu tarihler ileri kayar;
+ *            14 günden sonrası sessizdir (spam yok). Sabah bildirimleri ilk 7 günü zaten kapsar.
  *  azalan    Ayrı: şişe %15'in altına inince ANINDA (planlayıcı dışı, bkz. notifications.ts).
  *  lab       Ayrı: Teninde Lab kontrolü (labBildirimPlani). Kimlikleri "lab_" ile başlar; günlük plan
  *            yenilenirken SİLİNMEZ, çünkü test sıkış anına bağlıdır (bkz. notifications.ts).
@@ -23,7 +26,7 @@ import { ZevkBaglami } from '@/engine/similarity';
 import { LabTesti, NotificationPreferences, Parfum, UserPreferences } from '@/types';
 import { dayDiff, toLocalDateKey } from '@/utils/date';
 
-export type BildirimTuru = 'sabah' | 'aksam' | 'seri' | 'haftalik' | 'aylik' | 'azalan' | 'lab';
+export type BildirimTuru = 'sabah' | 'aksam' | 'seri' | 'haftalik' | 'aylik' | 'geri' | 'azalan' | 'lab';
 
 export interface PlanliBildirim {
   id: string;
@@ -136,6 +139,18 @@ export function bildirimPlani(g: PlanGirdisi): PlanliBildirim[] {
       govde: 'Ayın kokusu, teninizde en uzun kalanlar ve iltifat şampiyonunuz.',
       tarih: t, url: `/report?yil=${simdi.getFullYear()}&ay=${simdi.getMonth() + 1}`,
     });
+  }
+
+  // ── Geri çağırma: uygulama açılmazsa (her açılışta ileri kayar) ──
+  if (acikMi(ayar, 'geri')) {
+    const gunler = acikMi(ayar, 'sabah') ? [7, 14] : [3, 7, 14];
+    const dolapVar = g.dolap.length > 0;
+    const metin: Record<number, { baslik: string; govde: string }> = {
+      3: { baslik: 'Bugün için bir seçim hazır', govde: dolapVar ? `${hitap}dolabınızdan bugüne uygun parfümü seçtik; görmek için dokunun.` : `${hitap}teninize göre bugün için önerimiz hazır.` },
+      7: { baslik: 'Teninize göre yeni öneriler', govde: `${hitap}bir haftadır görüşemedik. Önerilerinizi mevsime ve havaya göre güncelledik.` },
+      14: { baslik: 'Kokunuz sizi bekliyor', govde: 'Kaydettikçe öneriler size daha çok benzer. Bugün ne sıktığınızı bir dokunuşla kaydedin.' },
+    };
+    gunler.forEach(n => out.push({ id: `teninde_geri_${n}`, tur: 'geri', ...metin[n], tarih: gunSonra(simdi, n, 19), url: '/(tabs)' }));
   }
 
   // Sessiz saat güvencesi

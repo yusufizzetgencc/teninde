@@ -491,6 +491,18 @@ describe('bildirim planı', () => {
   const dolap = katalog.slice(0, 4);
   const temel = { prefs: p0, ph: getEffectivePH(p0), dolap, katalog, gecmis: [] as { parfumId: string; date: string }[], seri: 0, isim: 'Yusuf' };
 
+  it('geri çağırma: sabah açıkken 7 ve 14. gün 19:00, sabah kapalıyken 3. gün de; kapatılabilir', () => {
+    const simdi = new Date(2026, 10, 10, 12, 0);
+    const geri = bildirimPlani({ ...temel, ayar, simdi }).filter(b => b.tur === 'geri');
+    expect(geri.map(b => b.id)).toEqual(['teninde_geri_7', 'teninde_geri_14']);
+    expect(geri[0].tarih).toEqual(new Date(2026, 10, 17, 19, 0));
+    expect(geri[1].tarih).toEqual(new Date(2026, 10, 24, 19, 0));
+    const sabahsiz = bildirimPlani({ ...temel, ayar: { ...ayar, sabah: false }, simdi }).filter(b => b.tur === 'geri');
+    expect(sabahsiz.map(b => b.id)).toEqual(['teninde_geri_3', 'teninde_geri_7', 'teninde_geri_14']);
+    expect(sabahsiz[0].govde).toMatch(/^Yusuf, dolabınızdan/);
+    expect(bildirimPlani({ ...temel, ayar: { ...ayar, geri: false }, simdi }).filter(b => b.tur === 'geri')).toHaveLength(0);
+  });
+
   it('ana anahtar kapalıysa hiçbir şey planlanmaz', () => {
     expect(bildirimPlani({ ...temel, ayar: { ...ayar, enabled: false }, simdi: new Date(2026, 10, 10, 7, 0) })).toHaveLength(0);
   });

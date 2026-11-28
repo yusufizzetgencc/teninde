@@ -10,12 +10,12 @@
 import { useApp } from '@/context/AppContext';
 import { getEffectivePH } from '@/engine';
 import { track, trackScreen } from '@/services/analytics';
-import { notifyLowStock, syncLabChecks, syncNotifications } from '@/services/notifications';
+import { BILDIRIM_YENILE, notifyLowStock, syncLabChecks, syncNotifications } from '@/services/notifications';
 import { updateWidget } from '@/services/widget';
 import * as Notifications from 'expo-notifications';
 import { usePathname, useRouter } from 'expo-router';
-import { useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, DeviceEventEmitter } from 'react-native';
 import { SIKIS_ML } from './wardrobe/WardrobeItemSheet';
 
 export function NotificationSync() {
@@ -24,11 +24,17 @@ export function NotificationSync() {
   const { isDataLoaded, isOnboardingComplete, parfumler, preferences, wardrobe, wardrobeParfums, sotdHistory, streakData, updateWardrobeItem, zevk, labTestleri } = useApp();
   const zamanlayici = useRef<ReturnType<typeof setTimeout> | null>(null);
   const son = useRef<string>('');
+  // Bildirimler yeni açıldığında (izin ekranı, davet, Lab) plan hemen kurulsun
+  const [yenile, setYenile] = useState(0);
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener(BILDIRIM_YENILE, () => setYenile(n => n + 1));
+    return () => sub.remove();
+  }, []);
 
   // Planı güncelle
   useEffect(() => {
     if (!isDataLoaded || !isOnboardingComplete) return;
-    const imza = JSON.stringify([preferences.userName, preferences.sevilenParfumler, wardrobe.map(w => w.parfumId), sotdHistory[0]?.date, sotdHistory[0]?.parfumId, streakData.currentStreak]);
+    const imza = JSON.stringify([yenile, preferences.userName, preferences.sevilenParfumler, wardrobe.map(w => w.parfumId), sotdHistory[0]?.date, sotdHistory[0]?.parfumId, streakData.currentStreak]);
     const calistir = () => {
       syncNotifications({
         prefs: preferences,
@@ -58,13 +64,13 @@ export function NotificationSync() {
     }
     const sub = AppState.addEventListener('change', s => { if (s === 'active') calistir(); });
     return () => sub.remove();
-  }, [isDataLoaded, isOnboardingComplete, preferences, wardrobe, wardrobeParfums, parfumler, sotdHistory, streakData, zevk]);
+  }, [isDataLoaded, isOnboardingComplete, preferences, wardrobe, wardrobeParfums, parfumler, sotdHistory, streakData, zevk, yenile]);
 
   // Lab kontrolleri: açık test veya gözlemler değişince yeniden kurulur (plandan bağımsız)
   useEffect(() => {
     if (!isDataLoaded) return;
     syncLabChecks(labTestleri, parfumler).catch(() => {});
-  }, [isDataLoaded, labTestleri, parfumler]);
+  }, [isDataLoaded, labTestleri, parfumler, yenile]);
 
   // Azalan şişeler
   useEffect(() => {
