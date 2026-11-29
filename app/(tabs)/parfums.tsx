@@ -5,7 +5,8 @@
  */
 import { TabHint } from '@/components/TabHint';
 import { Button, Chip, IconButton, Segmented, T, useTheme } from '@/components/kit';
-import { Bottle, brandCaps } from '@/components/kit/perfume';
+import { Bottle, brandCaps, OzelRozet } from '@/components/kit/perfume';
+import { CustomPerfumeSheet } from '@/components/custom/CustomPerfumeSheet';
 import { matchesQuery, SearchField } from '@/components/kit/PerfumePicker';
 import { BorderRadius, ScentTypeColors, Spacing } from '@/constants/theme';
 import { SearchContextBar } from '@/components/SearchContextBar';
@@ -49,6 +50,7 @@ export default function ExploreScreen() {
   const [prices, setPrices] = useState<Price[]>([]);
   const [sheet, setSheet] = useState(false);
   const [brandQ, setBrandQ] = useState('');
+  const [ekleAcik, setEkleAcik] = useState(false);
 
   useEffect(() => { if (params.aile) setFamilies([params.aile]); }, [params.aile]);
 
@@ -165,10 +167,11 @@ export default function ExploreScreen() {
   const renderCard = ({ item }: { item: Parfum }) => (
     <Pressable onPress={() => { hapticLight(); open(item); }} style={({ pressed }) => [{ width: cardW, opacity: pressed ? 0.85 : 1 }]}>
       <View style={[styles.art, { backgroundColor: c.surfaceAlt, height: cardW * 0.95 }]}>
-        <Bottle parfum={item} size={cardW * 0.52} />
+        <Bottle parfum={item} size={cardW * 0.6} />
         <View style={[styles.match, { backgroundColor: c.surface }]}>
           <T variant="smallStrong" color="accent">%{scores[item.id]}</T>
         </View>
+        {item.ozel ? <View style={{ position: 'absolute', left: Spacing.sm, top: Spacing.sm }}><OzelRozet /></View> : null}
       </View>
       <T variant="overline" caps={brandCaps(item)} color="subtle" numberOfLines={1} style={{ marginTop: Spacing.sm }}>{item.marka ?? ''}</T>
       <T variant="bodyStrong" numberOfLines={1}>{item.isim}</T>
@@ -194,12 +197,15 @@ export default function ExploreScreen() {
         contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: Spacing['3xl'], gap: Spacing.xl }}
         ListEmptyComponent={
           <View style={{ alignItems: 'center', marginTop: Spacing['2xl'], gap: Spacing.md }}>
-            <T variant="body" color="muted" align="center">Bu kriterlere uyan parfüm yok.</T>
+            <T variant="body" color="muted" align="center">{q.trim() ? `“${q.trim()}” katalogda yok.` : 'Bu kriterlere uyan parfüm yok.'}</T>
             {anyFilter ? <Button label="Filtreleri temizle" variant="secondary" size="sm" onPress={clearAll} /> : null}
+            {q.trim().length >= 2 ? <Button label="Kendiniz ekleyin" icon="add" variant="secondary" size="sm" onPress={() => setEkleAcik(true)} /> : null}
           </View>
         }
         renderItem={renderCard}
       />
+
+      <CustomPerfumeSheet visible={ekleAcik} onClose={() => setEkleAcik(false)} baslangicIsim={q} onSaved={p => { setQ(''); open(p); }} />
 
       {/* Filtre paneli */}
       <Modal visible={sheet} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSheet(false)}>

@@ -1113,3 +1113,201 @@ describe('başlangıç rehberi', () => {
     expect(kisisellikYuzdesi(80, 0.2)).toBeGreaterThan(kisisellikYuzdesi(80, 0.1));
   });
 });
+
+// ---------------- Kişisel parfümler (engine/custom-perfume) ----------------
+import { BOS_OZEL_DEPO, girdiHatasi, katalogEslesmeleri, notaListesi, ozelParfumler, ozelParfumOlustur, yeniOzelKimlik } from '../engine/custom-perfume';
+import { getRecommendationsPure as onerilerSaf, skorlaParfum as skorSaf, benzerlik as benzerlikSaf, getEffectivePH as phSaf } from '../engine';
+
+describe('kişisel parfümler', () => {
+  const temelGirdi = { isim: 'Ev Yapımı', marka: 'Atölye X', tip: 'Odunsu' as const };
+
+  it('kimlik u önekli, katalogla çakışmaz ve silinen numara yeniden kullanılmaz', () => {
+    const a = yeniOzelKimlik(BOS_OZEL_DEPO);
+    expect(a.id).toBe('u001');
+    const depo = { sayac: 3, kayitlar: [{ id: 'u001', girdi: temelGirdi, olusturma: '', guncelleme: '' }] }; // u002, u003 silinmiş
+    expect(yeniOzelKimlik(depo).id).toBe('u004');
+    expect(katalog.some(p => p.id.startsWith('u'))).toBe(false);
+  });
+
+  it('girdi doğrulaması: ad, marka ve aile zorunlu; bağlantı https olmalı', () => {
+    expect(girdiHatasi({ marka: 'X', tip: 'Odunsu' })).toMatch(/adını/);
+    expect(girdiHatasi({ isim: 'A', tip: 'Odunsu' })).toMatch(/Markasını/);
+    expect(girdiHatasi({ isim: 'A', marka: 'B' })).toMatch(/aile/);
+    expect(girdiHatasi({ ...temelGirdi, kaynakUrl: 'http://ornek.com/x' })).toMatch(/https/);
+    expect(girdiHatasi(temelGirdi)).toBeNull();
+  });
+
+  it('notalar temizlenir: küçük harf, yinelenen yok, en fazla 15', () => {
+    expect(notaListesi(' Bergamot, bergamot ,  VANİLYA;;sedir')).toEqual(['bergamot', 'vanilya', 'sedir']);
+    expect(notaListesi(Array.from({ length: 30 }, (_, i) => `n${i}`))).toHaveLength(15);
+  });
+
+  it('türetilmiş alanlar katalogla aynı kurallarla dolar; ozel ve doğrulanmamış', () => {
+    const p = ozelParfumOlustur('u001', { ...temelGirdi, tip: 'Oryantal', konsantrasyon: 'eau_de_parfum', notalar: { ust: ['bergamot'], alt: ['vanilya'] } });
+    expect(p.ozel).toBe(true);
+    expect(p.dogrulandi).toBe(false);
+    expect(p.mevsim).toEqual(['Sonbahar', 'Kış']);
+    expect(p.kullanimAmaci).toContain('aksam');
+    expect(p.kalicilik).toBe('uzun');
+    expect(p.phUyumu.idealPH).toBeGreaterThan(4);
+    const hafif = ozelParfumOlustur('u002', { ...temelGirdi, tip: 'Oryantal', konsantrasyon: 'eau_de_cologne' });
+    expect(hafif.yogunluk).toBe('hafif');
+  });
+
+  it('notasız kişisel parfümde puan geçerli ve aşırı değil', () => {
+    const p0 = prefs({ kokuTipleri: ['Odunsu'] });
+    const ph = phSaf(p0);
+    const notasiz = ozelParfumOlustur('u001', temelGirdi);
+    const s = skorSaf(notasiz, p0, ph);
+    expect(Number.isFinite(s.score)).toBe(true);
+    expect(s.matchPercentage).toBeGreaterThanOrEqual(0);
+    expect(s.matchPercentage).toBeLessThanOrEqual(100);
+    // Katalogdaki aynı aileden parfümlerin aralığında kalır (şişmez/çökmez)
+    const aile = katalog.filter(k => k.tip === 'Odunsu').map(k => skorSaf(k, p0, ph).matchPercentage);
+    expect(s.matchPercentage).toBeLessThanOrEqual(Math.max(...aile) + 5);
+    expect(s.matchPercentage).toBeGreaterThanOrEqual(Math.min(...aile) - 15);
+  });
+
+  it('kişisel parfüm öneri listesinde dönmez ama benzerlikte kullanılır', () => {
+    const ozel = ozelParfumOlustur('u001', { ...temelGirdi, notalar: { alt: ['sedir', 'vetiver'] } });
+    const liste = onerilerSaf([...katalog, ozel], prefs({ kokuTipleri: ['Odunsu'] }), undefined, 500);
+    expect(liste.some(r => r.parfum.id === 'u001')).toBe(false);
+    const odunsu = katalog.find(k => k.tip === 'Odunsu')!;
+    expect(benzerlikSaf(ozel, odunsu).skor).toBeGreaterThan(0);
+  });
+
+  it('bozuk kayıt atlanır, uygulama çökmez', () => {
+    const depo = { sayac: 2, kayitlar: [
+      { id: 'u001', girdi: temelGirdi, olusturma: '', guncelleme: '' },
+      { id: 'u002', girdi: { isim: '', marka: '', tip: 'Yok' } as any, olusturma: '', guncelleme: '' },
+    ] };
+    expect(ozelParfumler(depo).map(p => p.id)).toEqual(['u001']);
+  });
+
+  it('kataloğa girince eşleşir: konsantrasyon ve harf farkı yok sayılır, belirsizse taşınmaz', () => {
+    const sauvage = katalog.find(k => k.isim === 'Sauvage' && k.marka === 'Dior')!;
+    const u = ozelParfumOlustur('u001', { isim: 'SAUVAGE Eau de Toilette', marka: 'dior', tip: 'Ferah' });
+    expect(katalogEslesmeleri([u], katalog)).toEqual({ u001: sauvage.id });
+    const baska = ozelParfumOlustur('u002', { isim: 'Bilinmeyen Koku', marka: 'Dior', tip: 'Ferah' });
+    expect(katalogEslesmeleri([baska], katalog)).toEqual({});
+  });
+});
+
+// ---------------- İnternetten güncellenen katalog (services/catalogPlan) ----------------
+import { kimlikleriTasi, surumDogrula, uzakKatalogDogrula } from '../services/catalogPlan';
+
+describe('uzak katalog', () => {
+  const ham = parfumData as unknown as { parfumler: Record<string, unknown>[] };
+  const gomulu = ham.parfumler.map(p => p.id as string);
+  const surum = { sema: 1, surum: 'abcdef0123456789', parfumSayisi: ham.parfumler.length, olusturma: '' };
+
+  it('geçerli dosya kabul edilir', () => {
+    expect(uzakKatalogDogrula(ham, surum, gomulu)).toMatchObject({ ok: true });
+  });
+
+  it('desteklenmeyen şema, eksik kimlik, bozuk kayıt ya da sayı uyuşmazlığı reddedilir', () => {
+    expect(surumDogrula({ ...surum, sema: 2 })).toBeNull();
+    const eksik = { parfumler: ham.parfumler.slice(1) };
+    expect(uzakKatalogDogrula(eksik, { ...surum, parfumSayisi: eksik.parfumler.length }, gomulu)).toMatchObject({ ok: false });
+    const bozuk = { parfumler: ham.parfumler.map((p, i) => (i === 3 ? { ...p, tip: 'Uydurma' } : p)) };
+    expect(uzakKatalogDogrula(bozuk, surum, gomulu)).toMatchObject({ ok: false });
+    expect(uzakKatalogDogrula(ham, { ...surum, parfumSayisi: 1 }, gomulu)).toMatchObject({ ok: false });
+    const ozelli = { parfumler: [...ham.parfumler, { ...ham.parfumler[0], id: 'p999', ozel: true }] };
+    expect(uzakKatalogDogrula(ozelli, { ...surum, parfumSayisi: ozelli.parfumler.length }, gomulu)).toMatchObject({ ok: false });
+  });
+
+  it('yayımlanan dosya (docs/katalog/v1) gömülü katalogla aynı ve geçerli — build_parfumler.py çalıştırılmış', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const yayin = require('../docs/katalog/v1/parfumler.json');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const yayinSurum = surumDogrula(require('../docs/katalog/v1/surum.json'));
+    expect(yayinSurum).not.toBeNull();
+    expect(yayinSurum!.surum).toBe((parfumData as { katalogSurumu?: string }).katalogSurumu);
+    expect(yayin.parfumler).toEqual(ham.parfumler);
+    expect(uzakKatalogDogrula(yayin, yayinSurum!, gomulu)).toMatchObject({ ok: true });
+  });
+
+  it('yeni parfüm eklenmiş dosya kabul edilir', () => {
+    const yeni = { parfumler: [...ham.parfumler, { ...ham.parfumler[0], id: 'p999', isim: 'Yeni' }] };
+    const r = uzakKatalogDogrula(yeni, { ...surum, parfumSayisi: yeni.parfumler.length }, gomulu);
+    expect(r.ok && r.parfumler).toHaveLength(ham.parfumler.length + 1);
+  });
+
+  it('kimlik taşıma: tüm veri yapılarında, yineleme olmadan, başka dizilere dokunmadan', () => {
+    const veri = {
+      favoriler: ['p001', 'u001', 'p196'],
+      dolap: [{ id: 'w1', parfumId: 'u001', kalanYuzde: 80 }],
+      gunluk: [{ parfumId: 'u001', date: '2026-11-28' }, { parfumId: 'p002', date: '2026-11-28' }],
+      tarihler: ['2026-11-28', '2026-11-28'],
+      harita: { u001: 3, p005: 1 },
+      notMetni: 'u001 gibi kokuyor',
+    };
+    const t = kimlikleriTasi(veri, { u001: 'p196' });
+    expect(t.favoriler).toEqual(['p001', 'p196']);
+    expect(t.dolap[0].parfumId).toBe('p196');
+    expect(t.gunluk.map(g => g.parfumId)).toEqual(['p196', 'p002']);
+    expect(t.tarihler).toEqual(['2026-11-28', '2026-11-28']);
+    expect(t.harita).toEqual({ p196: 3, p005: 1 });
+    expect(t.notMetni).toBe('u001 gibi kokuyor');
+  });
+});
+
+// ---------------- Şişe tasarım kuralları (utils/bottleDesign) ----------------
+import { imzaSisesiMi, KAPAKLAR, markaYazisi, SEKIL_LISTESI, SEKILLER, seriAnahtari, siseTasarimi } from '../utils/bottleDesign';
+
+describe('şişe tasarımı', () => {
+  const ps = (parfumData as unknown as { parfumler: Parfum[] }).parfumler;
+  const bul = (isim: string) => ps.find(p => p.isim === isim)!;
+  const ayni = (x: string, y: string) => {
+    const a = siseTasarimi(bul(x)); const b = siseTasarimi(bul(y));
+    return a.sekil === b.sekil && a.en === b.en && a.kapak === b.kapak && a.malzeme === b.malzeme;
+  };
+
+  it('her parfümde tüm alanlar geçerli (negatif indeks / tanımsız yok)', () => {
+    for (const p of ps) {
+      const t = siseTasarimi(p);
+      expect(SEKILLER[t.sekil]).toBeDefined();
+      expect(KAPAKLAR).toContain(t.kapak);
+      for (const v of [t.malzeme, t.cam, t.etiket, t.halka]) expect(v).toBeTruthy();
+      expect(t.en).toBeGreaterThanOrEqual(0.9);
+      expect(t.en).toBeLessThanOrEqual(1.06);
+    }
+  });
+
+  it('aynı seri aynı şişe; konsantrasyon yalnızca sıvıyı ve halkayı değiştirir', () => {
+    expect(ayni('Sauvage', 'Sauvage Elixir')).toBe(true);
+    expect(ayni('Le Male', 'Le Male Le Parfum')).toBe(true);
+    expect(ayni('Acqua di Giò', 'Acqua di Giò Profumo')).toBe(true);
+    expect(ayni('Good Girl', 'Very Good Girl')).toBe(true);
+    expect(seriAnahtari("J'adore", 'Dior')).toBe('jadore');
+    expect(seriAnahtari('Invictus', 'Paco Rabanne')).toBe('invictus');
+    expect(seriAnahtari('Dior Homme Intense', 'Dior')).toBe(seriAnahtari('Dior Homme', 'Dior'));
+  });
+
+  it('niş evler tek imza şişe; marka tasarım dilini paylaşır', () => {
+    const marly = ps.filter(p => p.marka === 'Parfums de Marly');
+    expect(imzaSisesiMi(marly[0])).toBe(true);
+    expect(new Set(marly.map(p => siseTasarimi(p).sekil)).size).toBe(1);
+    const dior = ps.filter(p => p.marka === 'Dior').map(p => siseTasarimi(p));
+    expect(new Set(dior.map(t => t.kapak)).size).toBe(1);
+    expect(new Set(dior.map(t => t.sekil)).size).toBeGreaterThan(1);
+  });
+
+  it('katalog çeşitli: 14 şeklin hepsi kullanılır, markalar farklı görünür', () => {
+    expect(new Set(ps.map(p => siseTasarimi(p).sekil)).size).toBe(SEKIL_LISTESI.length);
+    const markalar = [...new Set(ps.map(p => p.marka))];
+    const imzalar = new Set(markalar.map(m => { const t = siseTasarimi(ps.find(p => p.marka === m)!); return `${t.sekil}|${t.kapak}|${t.malzeme}|${t.cam}|${t.etiket}`; }));
+    expect(imzalar.size).toBeGreaterThan(markalar.length * 0.9);
+  });
+
+  it('marka yazısı: kısa adlar aynen, uzunlar baş harf, Türkçe büyük harf', () => {
+    expect(markaYazisi('Dior')).toBe('DIOR');
+    expect(markaYazisi('Parfums de Marly')).toBe('MARLY');
+    expect(markaYazisi('Yves Saint Laurent')).toBe('YSL');
+    expect(markaYazisi('Jo Malone London')).toBe('JO MALONE');
+    expect(markaYazisi('Atelier Rebul')).toBe('ATELIER REBUL');
+    expect(markaYazisi('Eyüp Sabri Tuncer', true)).toBe('EST');
+    expect(markaYazisi('Şirin', true)).toBe('ŞİRİN');
+    expect(markaYazisi('')).toBe('');
+  });
+});

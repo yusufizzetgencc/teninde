@@ -6,7 +6,8 @@
  * Ücretsiz kullanıcı FREE_PARFUM_DETAIL_LIMIT kadar farklı parfüm görebilir; görülenler her zaman açık kalır.
  */
 import { Button, Card, Divider, EmptyState, FamilyDot, Header, IconButton, IconName, ListRow, ProgressLine, Screen, Section, Segmented, Stat, T, Tag, useTheme } from '@/components/kit';
-import { Bottle, MatchBadge, PerfumeTile, brandCaps } from '@/components/kit/perfume';
+import { Bottle, MatchBadge, OzelRozet, PerfumeTile, brandCaps } from '@/components/kit/perfume';
+import { CustomPerfumeSheet } from '@/components/custom/CustomPerfumeSheet';
 import { LockedFeatureOverlay, PaywallScreen } from '@/components/paywall';
 import { FREE_COLLECTION_LIMIT, FREE_COLLECTION_PARFUM_LIMIT, FREE_FAVORITE_LIMIT, FREE_PARFUM_DETAIL_LIMIT } from '@/constants/premiumLimits';
 import { BorderRadius, Spacing } from '@/constants/theme';
@@ -40,7 +41,8 @@ export default function PerfumeDetail() {
   const insets = useSafeAreaInsets();
   const {
     parfumler, preferences, favorites, isFavorite, toggleFavoriteParfum, addToRecentlyViewedList,
-    collections, addParfumToCollection, removeParfumFromCollection, createNewCollection, selectTodaysSotd, todaySotd, setPreference, wardrobe, addToWardrobe, updateWardrobeItem, removeFromWardrobe, zevk, etkinPrefs } = useApp();
+    collections, addParfumToCollection, removeParfumFromCollection, createNewCollection, selectTodaysSotd, todaySotd, setPreference, wardrobe, addToWardrobe, updateWardrobeItem, removeFromWardrobe, zevk, etkinPrefs, ozelParfumSil } = useApp();
+  const [duzenleAcik, setDuzenleAcik] = useState(false);
   const { isPremium, paywallVisible, setPaywallVisible } = usePremiumGate();
   const [access, setAccess] = useState<'checking' | 'allowed' | 'locked'>('checking');
   const [colOpen, setColOpen] = useState(false);
@@ -62,7 +64,8 @@ export default function PerfumeDetail() {
   useEffect(() => {
     let alive = true;
     if (!parfum) return;
-    if (isPremium) { setAccess('allowed'); return; }
+    // Premium ya da kullanıcının kendi eklediği parfüm: ücretsiz detay sınırına sayılmaz, hiç kilitlenmez
+    if (isPremium || parfum.ozel) { setAccess('allowed'); return; }
     (async () => {
       const seen = await getFreeViewedParfumIds();
       if (!alive) return;
@@ -152,6 +155,14 @@ export default function PerfumeDetail() {
   ];
 
   const bugunBu = todaySotd?.parfumId === parfum.id;
+  const ozelSil = () => Alert.alert(
+    'Parfüm silinsin mi?',
+    `${parfum.isim} silinir. Dolabınızdaki, günlüğünüzdeki ve listelerinizdeki kayıtları artık görünmez.`,
+    [
+      { text: 'Vazgeç', style: 'cancel' },
+      { text: 'Sil', style: 'destructive', onPress: async () => { await ozelParfumSil(parfum.id); router.back(); } },
+    ],
+  );
   const menu: { icon: IconName; title: string; subtitle?: string; onPress: () => void }[] = [
     ...(wardrobeItem
       ? [{ icon: 'file-tray-stacked-outline' as IconName, title: 'Dolaptaki şişe', subtitle: wardrobeItem.hacimMl ? `%${Math.round(wardrobeItem.kalanYuzde)} kaldı · düzenle` : 'Ayrıntıları düzenle', onPress: () => setWardrobeSheet(true) }]
@@ -161,6 +172,10 @@ export default function PerfumeDetail() {
     { icon: inTryList ? 'checkmark-circle' : 'storefront-outline', title: inTryList ? 'Mağazada deneyeceklerimde' : 'Mağazada deneyeceklerime ekle', onPress: toggleTry },
     { icon: 'albums-outline', title: 'Koleksiyona ekle', onPress: () => setColOpen(true) },
     { icon: 'share-outline', title: 'Paylaş', onPress: share },
+    ...(parfum.ozel ? [
+      { icon: 'create-outline' as IconName, title: 'Düzenle', subtitle: 'Ad, marka, aile, notalar', onPress: () => setDuzenleAcik(true) },
+      { icon: 'trash-outline' as IconName, title: 'Sil', subtitle: 'Kayıtlarınız görünmez olur', onPress: ozelSil },
+    ] : []),
   ];
   const menudenSec = (fn: () => void) => { setMenuOpen(false); setTimeout(fn, 250); };
 
@@ -241,7 +256,9 @@ export default function PerfumeDetail() {
           ))}
         </Card>
         <T variant="small" color="subtle" style={{ marginTop: Spacing.sm }}>
-          {parfum.dogrulandi ? 'Notalar markanın resmi nota piramidiyle doğrulandı.' : 'Nota bilgileri doğrulama sürecindedir; küçük farklılıklar olabilir.'} Altı çizili notaya dokunarak nasıl koktuğunu öğrenin.
+          {parfum.ozel
+            ? 'Notalar sizin tarafınızdan girildi; Teninde tarafından doğrulanmadı.'
+            : parfum.dogrulandi ? 'Notalar markanın resmi nota piramidiyle doğrulandı.' : 'Nota bilgileri doğrulama sürecindedir; küçük farklılıklar olabilir.'} Altı çizili notaya dokunarak nasıl koktuğunu öğrenin.
         </T>
       </Section>
 
@@ -324,11 +341,12 @@ export default function PerfumeDetail() {
 
       <View style={{ paddingHorizontal: Spacing.lg }}>
         <View style={[styles.hero, { backgroundColor: c.surfaceAlt }]}>
-          <Bottle parfum={parfum} size={110} />
+          <Bottle parfum={parfum} size={158} />
         </View>
         <T variant="overline" caps={brandCaps(parfum)} color="subtle" style={{ marginTop: Spacing.xl }}>{parfum.marka}</T>
         <T variant="hero" style={{ marginTop: 2 }}>{parfum.isim}</T>
         <View style={styles.tags}>
+          {parfum.ozel ? <OzelRozet /> : null}
           <View style={styles.inline}><FamilyDot family={parfum.tip} /><T variant="small" color="muted">{parfum.tip}{parfum.ikincilTip ? ` · ${parfum.ikincilTip}` : ''}</T></View>
           {parfum.konsantrasyon ? <Tag label={KONS[parfum.konsantrasyon] ?? parfum.konsantrasyon} /> : null}
         </View>
@@ -415,13 +433,14 @@ export default function PerfumeDetail() {
         }}
         onRemove={wardrobeItem ? () => { removeFromWardrobe(wardrobeItem.id); setWardrobeSheet(false); } : undefined}
       />
+      <CustomPerfumeSheet visible={duzenleAcik} onClose={() => setDuzenleAcik(false)} duzenleId={parfum.ozel ? parfum.id : null} />
       <PaywallScreen visible={paywallVisible} onClose={() => setPaywallVisible(false)} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { height: 200, borderRadius: BorderRadius.lg, alignItems: 'center', justifyContent: 'center' },
+  hero: { height: 220, borderRadius: BorderRadius.lg, alignItems: 'center', justifyContent: 'center' },
   tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm, marginTop: Spacing.sm },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

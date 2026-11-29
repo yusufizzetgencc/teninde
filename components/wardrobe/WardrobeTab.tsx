@@ -4,7 +4,7 @@
  * Dolap; sabah önerisinin, Kararsız mısınız'ın ve Koku Danışmanı'nın kaynağıdır.
  */
 import { Button, Card, EmptyState, T, useTheme } from '@/components/kit';
-import { Bottle, brandCaps, PerfumeRow } from '@/components/kit/perfume';
+import { Bottle, brandCaps, OzelRozet, PerfumeRow } from '@/components/kit/perfume';
 import { PerfumePicker } from '@/components/kit/PerfumePicker';
 import { LockedFeatureOverlay } from '@/components/paywall';
 import { BorderRadius, Spacing } from '@/constants/theme';
@@ -120,6 +120,7 @@ export function WardrobeTab({ isPremium, onPaywall }: { isPremium: boolean; onPa
               </View>
               <T variant="overline" caps={brandCaps(p)} color="subtle" numberOfLines={1} style={{ marginTop: Spacing.sm }}>{p.marka}</T>
               <T variant="bodyStrong" numberOfLines={1}>{p.isim}</T>
+              {p.ozel ? <View style={{ alignSelf: 'flex-start', marginVertical: 2 }}><OzelRozet /></View> : null}
               <T variant="small" color="subtle" numberOfLines={1}>
                 {kalanMl !== null ? `~${Math.floor(kalanMl / SIKIS_ML)} sıkış · ` : ''}{son === undefined ? 'henüz sıkılmadı' : son === 0 ? 'bugün' : son === 1 ? 'dün' : `${son} gün önce`}
               </T>

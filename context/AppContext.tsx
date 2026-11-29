@@ -5,6 +5,12 @@
 
 import { clearWidget } from '@/services/widget';
 import { BOS_REHBER, RehberDurumu } from '@/services/guidePlan';
+import { BOS_OZEL_DEPO, katalogEslesmeleri, ozelParfumler as ozelParfumlerOlustur, ozelParfumOlustur, yeniOzelKimlik, type OzelParfumDeposu, type OzelParfumGirdisi } from '@/engine/custom-perfume';
+import { onbellekKullanilir } from '@/services/catalogPlan';
+import { bekleyenOnerileriGonder, oneriKuyrugaEkle } from '@/services/catalogSubmissions';
+import { katalogGuncelle, type KatalogOnbellegi } from '@/services/catalogSync';
+import { track } from '@/services/analytics';
+import { AppState, InteractionManager } from 'react-native';
 import { toLocalDateKey } from '@/utils/date';
 import parfumData from '@/data/parfumler.json';
 import { AramaBaglami, etkinTercihler, gecenSaat, getEffectivePH, getPHAraligi, getRecommendationsPure, hesaplaParfumPHSkoruPure, hesaplaPHPure, kisiselModel, KisiselModel, seriGuncelle, zenginlestirParfum, ZevkBaglami, zevkBaglami } from '@/engine';
@@ -24,6 +30,10 @@ import {
   LearningState,
   loadLab,
   loadGuide,
+  loadCustomPerfumes,
+  saveCustomPerfumes,
+  loadCatalogCache,
+  migrateCustomPerfumeIds,
   saveGuide,
   loadLearning,
   loadTodayPlan,
@@ -186,6 +196,16 @@ interface AppContextType {
   /** services/guidePlan; "gizli" yalnızca bellekte (oturumluk) */
   rehber: RehberDurumu;
   rehberGuncelle: (patch: Partial<RehberDurumu>) => void;
+
+  // ============ KİŞİSEL PARFÜMLER (engine/custom-perfume) ============
+  ozelParfumSayisi: number;
+  /** Düzenleme formu için kişisel parfümün ham girdisi */
+  ozelGirdi: (id: string) => OzelParfumGirdisi | null;
+  /** Ekler; katalogda aynısı varsa yeni kayıt açmaz, katalogdakini döner */
+  ozelParfumEkle: (girdi: OzelParfumGirdisi, opts?: { katalogaOner?: boolean }) => Promise<Parfum>;
+  ozelParfumGuncelle: (id: string, girdi: OzelParfumGirdisi) => Promise<Parfum>;
+  /** Siler; dolap/favori/günlük kayıtları kalır ve sessizce atlanır */
+  ozelParfumSil: (id: string) => Promise<void>;
   /** Başka ekranda yapılan bir rehber adımını işaretler (ör. 'benzer', 'danisman') */
   rehberIsaretle: (adimId: string) => void;
   /** Sekme ipucu bir kez görüldü/kapatıldı */
@@ -287,10 +307,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [sotdHistory]);
 
   // ============ PARFÜM VERİLERİ ============
-  const parfumler = useMemo(
-    () => (parfumData.parfumler as unknown as Parfum[]).map(zenginlestirParfum),
-    []
-  );
+  // parfumler = katalog (gömülü ya da internetten güncellenmiş) + kullanıcının kişisel parfümleri.
+  // Tek giriş noktası budur: motorun ve ekranların geri kalanı kaynağı bilmeden çalışır.
+  const [ozelDepo, setOzelDepo] = useState<OzelParfumDeposu>(BOS_OZEL_DEPO);
+  const [katalogOnbellek, setKatalogOnbellek] = useState<KatalogOnbellegi | null>(null);
+  const gomuluKimlikler = useMemo(() => (parfumData.parfumler as { id: string }[]).map(p => p.id), []);
+  const katalogParfumleri = useMemo(() => {
+    const ham = onbellekKullanilir(katalogOnbellek, gomuluKimlikler.length) ? (katalogOnbellek!.parfumler as Parfum[]) : (parfumData.parfumler as unknown as Parfum[]);
+    return ham.map(zenginlestirParfum);
+  }, [katalogOnbellek, gomuluKimlikler]);
+  const ozelParfumListesi = useMemo(() => ozelParfumlerOlustur(ozelDepo), [ozelDepo]);
+  const parfumler = useMemo(() => [...katalogParfumleri, ...ozelParfumListesi], [katalogParfumleri, ozelParfumListesi]);
   const kokuTipleri = parfumData.kokuTipleri;
   const mevsimler = parfumData.mevsimler;
   const notalar = parfumData.notalar;
@@ -322,6 +349,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setLearning(await loadLearning());
         setLabTestleri(await loadLab());
         setRehber(await loadGuide());
+        setOzelDepo(await loadCustomPerfumes());
+        setKatalogOnbellek(await loadCatalogCache());
 
         setIsDataLoaded(true);
       } catch (error) {
@@ -570,7 +599,68 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setWardrobe([]);
     setLabTestleri([]);
     setRehber(BOS_REHBER);
+    setOzelDepo(BOS_OZEL_DEPO);
   }, []);
+
+  // ============ KİŞİSEL PARFÜMLER ============
+  const ozelGirdi = useCallback((id: string) => ozelDepo.kayitlar.find(k => k.id === id)?.girdi ?? null, [ozelDepo]);
+  const ozelParfumEkle = useCallback(async (girdi: OzelParfumGirdisi, opts?: { katalogaOner?: boolean }): Promise<Parfum> => {
+    // Katalogda zaten varsa (ör. "Sauvage EDT" yazıldı) yeni kayıt açma: katalogdakini kullan
+    const es = katalogEslesmeleri([ozelParfumOlustur('u000', girdi)], katalogParfumleri);
+    const varolan = es.u000 ? katalogParfumleri.find(p => p.id === es.u000) : undefined;
+    if (varolan) return varolan;
+    const depo = await loadCustomPerfumes();
+    const { id, sayac } = yeniOzelKimlik(depo);
+    const simdi = new Date().toISOString();
+    const yeni: OzelParfumDeposu = { sayac, kayitlar: [...depo.kayitlar, { id, girdi, olusturma: simdi, guncelleme: simdi }] };
+    await saveCustomPerfumes(yeni);
+    setOzelDepo(yeni);
+    if (opts?.katalogaOner) oneriKuyrugaEkle(id, girdi).catch(() => {});
+    const notaSayisi = (girdi.notalar?.ust?.length ?? 0) + (girdi.notalar?.orta?.length ?? 0) + (girdi.notalar?.alt?.length ?? 0);
+    track('custom_perfume_added', { not_sayisi: notaSayisi, katalog_onerisi: !!opts?.katalogaOner });
+    return ozelParfumOlustur(id, girdi);
+  }, [katalogParfumleri]);
+  const ozelParfumGuncelle = useCallback(async (id: string, girdi: OzelParfumGirdisi): Promise<Parfum> => {
+    const depo = await loadCustomPerfumes();
+    const yeni: OzelParfumDeposu = { ...depo, kayitlar: depo.kayitlar.map(k => (k.id === id ? { ...k, girdi, guncelleme: new Date().toISOString() } : k)) };
+    await saveCustomPerfumes(yeni);
+    setOzelDepo(yeni);
+    return ozelParfumOlustur(id, girdi);
+  }, []);
+  const ozelParfumSil = useCallback(async (id: string): Promise<void> => {
+    const depo = await loadCustomPerfumes();
+    const yeni: OzelParfumDeposu = { ...depo, kayitlar: depo.kayitlar.filter(k => k.id !== id) };
+    await saveCustomPerfumes(yeni);
+    setOzelDepo(yeni);
+    track('custom_perfume_deleted');
+  }, []);
+
+  // Katalog güncellemesi + bekleyen katalog önerileri: veri yüklendikten sonra, dokunuşlar bittikten sonra
+  useEffect(() => {
+    if (!isDataLoaded) return;
+    const is = InteractionManager.runAfterInteractions(async () => {
+      const sonuc = await katalogGuncelle(gomuluKimlikler, (parfumData as { katalogSurumu?: string }).katalogSurumu);
+      if (sonuc) setKatalogOnbellek(sonuc.onbellek);
+      bekleyenOnerileriGonder().catch(() => {});
+    });
+    const sub = AppState.addEventListener('change', s => { if (s === 'active') bekleyenOnerileriGonder().catch(() => {}); });
+    return () => { is.cancel(); sub.remove(); };
+  }, [isDataLoaded, gomuluKimlikler]);
+
+  // Kişisel parfüm resmi kataloğa girdiyse: tüm kayıtlarını resmi kimliğe taşı, kişisel kaydı kaldır
+  useEffect(() => {
+    if (!isDataLoaded || !ozelParfumListesi.length) return;
+    const eslesme = katalogEslesmeleri(ozelParfumListesi, katalogParfumleri);
+    const tasinan = Object.keys(eslesme);
+    if (!tasinan.length) return;
+    (async () => {
+      await migrateCustomPerfumeIds(eslesme);
+      const depo = await loadCustomPerfumes();
+      await saveCustomPerfumes({ ...depo, kayitlar: depo.kayitlar.filter(k => !tasinan.includes(k.id)) });
+      track('custom_perfume_migrated', { adet: tasinan.length });
+      await reloadFromStorage();
+    })().catch(() => {});
+  }, [isDataLoaded, ozelParfumListesi, katalogParfumleri, reloadFromStorage]);
 
   // ============ BAŞLANGIÇ REHBERİ ============
   const rehberGuncelle = useCallback((patch: Partial<RehberDurumu>) => {
@@ -971,6 +1061,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         labSil,
         rehber,
         rehberGuncelle,
+        ozelParfumSayisi: ozelDepo.kayitlar.length,
+        ozelGirdi,
+        ozelParfumEkle,
+        ozelParfumGuncelle,
+        ozelParfumSil,
         rehberIsaretle,
         ipucuGoruldu,
       }}

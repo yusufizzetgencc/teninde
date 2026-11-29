@@ -3,6 +3,10 @@
  * AsyncStorage ile veri kalıcılığı
  */
 
+import { BOS_OZEL_DEPO, type OzelParfumDeposu } from '@/engine/custom-perfume';
+import { kimlikleriTasi } from '@/services/catalogPlan';
+import type { KatalogOnerisi } from '@/services/catalogSubmissions';
+import type { KatalogOnbellegi } from '@/services/catalogSync';
 import { BOS_REHBER, RehberDurumu } from '@/services/guidePlan';
 import { toLocalDateKey } from '@/utils/date';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -39,6 +43,12 @@ const STORAGE_KEYS = {
   TODAY_PLAN: '@teninde_today_plan',
   // Başlangıç rehberi: yol (parfümü var/yok), ertelenen ve tamamlanan adımlar, görülen sekme ipuçları (services/guidePlan)
   GUIDE: '@teninde_guide',
+  // Kişisel parfümler (engine/custom-perfume): { sayac, kayitlar }
+  CUSTOM_PERFUMES: '@teninde_custom_perfumes',
+  // Kataloğa öneri kuyruğu (services/catalogSubmissions)
+  CATALOG_SUBMISSIONS: '@teninde_catalog_submissions',
+  // İnternetten indirilen katalog (services/catalogSync) — yedeğe girmez, yeniden indirilebilir
+  CATALOG_CACHE: '@teninde_catalog_cache',
   // Koku Danışmanı ücretsiz kullanım sayacı
   ADVISOR_COUNT: '@teninde_advisor_count',
   // Anonim kullanım verisi (analitik) tercihi ve kimliği
@@ -697,7 +707,7 @@ export async function saveTryList(list: TryItem[]): Promise<boolean> {
 // ============ YEDEKLEME (dışa aktar / geri yükle) ============
 // Telefon değişince veriler kaybolmasın diye kullanıcı verisini tek bir metin halinde dışa aktarır.
 // Abonelik önbelleği ve ücretsiz kullanım sayaçları BİLEREK dahil edilmez (abonelik mağazadan geri yüklenir).
-const YEDEK_HARIC: string[] = [STORAGE_KEYS.SUBSCRIPTION_CACHE, STORAGE_KEYS.COMPARE_COUNT, STORAGE_KEYS.FREE_VIEWED_PARFUMS, STORAGE_KEYS.ADVISOR_COUNT, STORAGE_KEYS.ANALYTICS];
+const YEDEK_HARIC: string[] = [STORAGE_KEYS.SUBSCRIPTION_CACHE, STORAGE_KEYS.COMPARE_COUNT, STORAGE_KEYS.FREE_VIEWED_PARFUMS, STORAGE_KEYS.ADVISOR_COUNT, STORAGE_KEYS.ANALYTICS, STORAGE_KEYS.CATALOG_CACHE];
 const YEDEK_SURUM = 1;
 
 export async function exportBackup(): Promise<string> {
@@ -781,6 +791,52 @@ export async function loadTodayPlan(): Promise<TodayPlan | null> {
 
 export async function saveTodayPlan(etkinlik: Etkinlik): Promise<boolean> {
   return saveData(STORAGE_KEYS.TODAY_PLAN, { date: toLocalDateKey(), etkinlik });
+}
+
+// ============ KİŞİSEL PARFÜMLER / KATALOG ============
+export async function loadCustomPerfumes(): Promise<OzelParfumDeposu> {
+  const d = await loadData<OzelParfumDeposu>(STORAGE_KEYS.CUSTOM_PERFUMES, BOS_OZEL_DEPO);
+  return { sayac: typeof d.sayac === 'number' ? d.sayac : 0, kayitlar: Array.isArray(d.kayitlar) ? d.kayitlar : [] };
+}
+export async function saveCustomPerfumes(d: OzelParfumDeposu): Promise<boolean> {
+  return saveData(STORAGE_KEYS.CUSTOM_PERFUMES, d);
+}
+export async function loadCatalogSubmissions(): Promise<KatalogOnerisi[]> {
+  const d = await loadData<KatalogOnerisi[]>(STORAGE_KEYS.CATALOG_SUBMISSIONS, []);
+  return Array.isArray(d) ? d : [];
+}
+export async function saveCatalogSubmissions(d: KatalogOnerisi[]): Promise<boolean> {
+  return saveData(STORAGE_KEYS.CATALOG_SUBMISSIONS, d);
+}
+export async function loadCatalogCache(): Promise<KatalogOnbellegi | null> {
+  return loadData<KatalogOnbellegi | null>(STORAGE_KEYS.CATALOG_CACHE, null);
+}
+/** null: önbelleği boşalt (gömülü katalog güncel) */
+export async function saveCatalogCache(d: KatalogOnbellegi | null): Promise<boolean> {
+  return saveData(STORAGE_KEYS.CATALOG_CACHE, d);
+}
+
+/**
+ * Kişisel parfüm resmi kataloğa girince: TÜM kullanıcı verisinde kimlikleri taşır ({ u001: 'p196' }).
+ * Kişisel parfüm deposu ve katalog önbelleği hariç her anahtar taranır (services/catalogPlan → kimlikleriTasi);
+ * yeni bir depolama anahtarı eklendiğinde ayrıca bir şey yapmak gerekmez. Ardından AppContext.reloadFromStorage().
+ */
+export async function migrateCustomPerfumeIds(eslesme: Record<string, string>): Promise<void> {
+  if (!Object.keys(eslesme).length) return;
+  const haric = new Set<string>([STORAGE_KEYS.CUSTOM_PERFUMES, STORAGE_KEYS.CATALOG_CACHE, STORAGE_KEYS.CATALOG_SUBMISSIONS]);
+  const keys = Object.values(STORAGE_KEYS).filter(k => !haric.has(k));
+  const pairs = await AsyncStorage.multiGet(keys);
+  const yeni: [string, string][] = [];
+  for (const [k, v] of pairs) {
+    if (v == null) continue;
+    try {
+      const once = JSON.parse(v);
+      const sonra = kimlikleriTasi(once, eslesme);
+      const metin = JSON.stringify(sonra);
+      if (metin !== v) yeni.push([k, metin]);
+    } catch { /* JSON olmayan değer: dokunma */ }
+  }
+  if (yeni.length) await AsyncStorage.multiSet(yeni);
 }
 
 // ============ BAŞLANGIÇ REHBERİ ============

@@ -12,8 +12,10 @@ engine/perfume-chemistry.ts → zenginlestirParfum() notalardan hesaplar.
 
 Kullanım:  python3 scripts/build_parfumler.py
 """
+import hashlib
 import json
 import os
+from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'data', 'parfumler.json')
@@ -457,14 +459,52 @@ def build(i, row):
     }
 
 
+# ─── İnternetten güncellenen katalog (services/catalogPlan.ts + services/catalogSync.ts) ───
+# GitHub Pages main dalının /docs klasöründen yayın yapar → https://yusufizzetgencc.github.io/teninde/katalog/v1/
+# Yayın ancak main'e birleştirilince canlıya çıkar. Biçim değişirse (yeni zorunlu alan, alan anlamı değişimi)
+# SEMA artırılır ve klasör v2 olur; uygulamadaki DESTEKLENEN_SEMA ile KATALOG_TABAN_URL birlikte güncellenir.
+SEMA = 1
+YAYIN = os.path.join(ROOT, 'docs', 'katalog', f'v{SEMA}')
+
+
+def katalog_surumu(parfumler):
+    """İçerikten türetilen sürüm: aynı katalog → aynı kimlik (gereksiz indirme olmaz)."""
+    ham = json.dumps(parfumler, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+    return hashlib.sha256(ham.encode('utf-8')).hexdigest()[:16]
+
+
+def yayinla(parfumler, surum):
+    os.makedirs(YAYIN, exist_ok=True)
+    with open(os.path.join(YAYIN, 'parfumler.json'), 'w', encoding='utf-8') as f:
+        json.dump({'parfumler': parfumler}, f, ensure_ascii=False, separators=(',', ':'))
+    onceki = {}
+    yol = os.path.join(YAYIN, 'surum.json')
+    if os.path.exists(yol):
+        with open(yol, encoding='utf-8') as f:
+            onceki = json.load(f)
+    # Tarih yalnızca içerik değişince yenilenir (her çalıştırmada git farkı oluşmasın)
+    olusturma = onceki.get('olusturma') if onceki.get('surum') == surum else datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    with open(yol, 'w', encoding='utf-8') as f:
+        json.dump({'sema': SEMA, 'surum': surum, 'parfumSayisi': len(parfumler), 'olusturma': olusturma}, f, ensure_ascii=False, indent=2)
+        f.write('\n')
+    # Jekyll klasörleri işlemesin (alt çizgili dosyalar vb.)
+    open(os.path.join(ROOT, 'docs', '.nojekyll'), 'a').close()
+
+
 def main():
     with open(OUT, encoding='utf-8') as f:
         data = json.load(f)
-    data['parfumler'] = [build(i + 1, r) for i, r in enumerate(R)]
+    parfumler = [build(i + 1, r) for i, r in enumerate(R)]
+    surum = katalog_surumu(parfumler)
+    data['parfumler'] = parfumler
+    # Gömülü katalogun sürümü: uygulama internetteki sürüm bununla aynıysa hiçbir şey indirmez
+    data['katalogSurumu'] = surum
     data.pop('phHesaplamaFormulu', None)  # eski modelin belgelenmiş formülü — artık geçersiz
     with open(OUT, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
+    yayinla(parfumler, surum)
     print(f'{len(R)} parfüm yazıldı → {OUT}')
+    print(f'Yayın: docs/katalog/v{SEMA}/ (sürüm {surum}) — main\'e birleşince canlıya çıkar')
 
 
 if __name__ == '__main__':

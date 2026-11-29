@@ -36,10 +36,13 @@ Teknik ayrıntılar (dosyalar, algoritma ağırlıkları) için `CLAUDE.md`'ye b
 |---|---|---|
 | Katalog | ✅ | 195 parfüm: tasarımcı, niş ve yerli markalar (Dior, Chanel, Tom Ford, Kilian, Byredo, Le Labo, Parfums de Marly, Nishane, Atelier Rebul, Eyüp Sabri Tuncer, Bargello, MAD…). Notalar markaların yayımladığı piramitlerden; 97'si markanın resmi sayfasıyla karşılaştırılıp "doğrulandı" etiketi aldı; diğerleri tutarlı perakendeci listelerine göre hazırlandı ve "doğrulama sürecinde" olarak gösterilir. |
 | Arama | ✅ | Parfüm adı, marka veya nota ile. |
+| Kendi parfümünüzü ekleyin | ✅ | Katalogda olmayan parfümü (ad, marka, aile, isteğe bağlı notalar ve konsantrasyon) kendiniz eklersiniz; Keşfet'te sonuç çıkmayınca ya da her parfüm seçicide "Bulamadınız mı? Kendiniz ekleyin". Dolap, günlük, Lab, karşılaştırma, öğrenen motor her yerde çalışır; "Sizin eklediğiniz" rozetiyle gösterilir, size başka kullanıcılara önerilmez. Detaydaki "⋯" ile düzenlenir/silinir. Ücretsizde 3 parfüm. |
+| Kataloğa önerin | ✅ | Eklerken "Teninde kataloğuna önerin" açıksa parfüm bilgisi (kişisel veri olmadan) bize iletilir; internet yoksa sonra gönderilir. Notalar doğrulanıp kataloğa eklenince sizin kaydınız otomatik olarak resmi parfüme taşınır (dolap, günlük, favori dahil). |
+| Katalog güncellemeleri | ✅ | Yeni parfümler ve nota düzeltmeleri uygulama güncellemesi beklemeden internetten gelir (doğrulanmadan kullanılmaz; hata olursa uygulamadaki katalog kullanılır). |
 | Filtre paneli | ✅ | Sıralama (Size göre / A–Z / Fiyat), marka (aranabilir, çoklu), koku ailesi, profil, yoğunluk, fiyat. |
 | Dolap vitrini | ✅ | Dolabım sekmesindeki Parfümlerim / Favori / Listeler bölümlerinde parfümleriniz rafta, koku ailesi dağılım şeridi ve özet; 2 sütunlu kartlar (kalan miktar şeridi, "Bugün", "Azalıyor" etiketleri), listeler albüm kapağı gibi. |
 | İki sütunlu ızgara | ✅ | Her kartta şişe, uyum yüzdesi, marka, ad ve aile. |
-| Parfüm şişesi çizimleri | ✅ | Fotoğraf yerine (telif) her parfüme özel SVG şişe: gövde aileden, kapak kimlikten, sıvı rengi notalardan. |
+| Parfüm şişesi çizimleri | ✅ | Fotoğraf yerine (telif) kurallardan üretilen soyut şişeler: her marka kendi tasarım dilinde (kapak, metal, cam, etiket), niş evlerde tek imza şişe, aynı serinin parfümleri (Sauvage / Sauvage Elixir) aynı şişede; sıvı rengi koku ailesinden, koyuluğu ve altın/gümüş boyun halkası konsantrasyondan. 14 gövde, 8 kapak; etikette marka ve altında parfümün adı/kodu yazar (dar şişede dikey; küçük boyutlarda yalnızca marka). |
 
 ## 4. Parfüm detayı
 
@@ -139,6 +142,7 @@ Tüm bildirimler **cihazda planlanır** (sunucu/push yok, kişisel veri gönderi
 | Koleksiyon | 5 (her biri en fazla 3 parfüm) |
 | Benzerini bul | ilk 3 sonuç |
 | Koku Danışmanı | 3 soru |
+| Kendi eklediğiniz parfüm | 3 |
 | Akşam değerlendirmesi | sınırsız (ücretsiz) |
 | Kalıcılık testi (Lab) | sınırsız (ücretsiz) |
 
@@ -156,3 +160,4 @@ Gerçek satın alma akışını denemek için bkz. `CLAUDE.md` §9.6.
 - **Android widget:** yalnızca iOS widget'ı var.
 - **Hesap ve otomatik bulut eşitleme:** sunucu (backend) gerekir. Şu an elle yedekleme var.
 - **Kullanıcı yorumları:** sunucu gerekir.
+- **Diğer kullanıcıların eklediği parfümleri görmek:** öneriler otomatik yayımlanmaz; notalar markanın kendi sayfasından doğrulandıktan sonra kataloğa girer.

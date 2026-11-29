@@ -7,6 +7,7 @@ export const FREE_RESULT_COUNT = 1; // Onboarding sonrası ücretsiz gösterilen
 export const FREE_COMPARE_COUNT = 1; // Ücretsiz karşılaştırma hakkı
 export const FREE_PARFUM_DETAIL_LIMIT = 15; // Ücretsiz görüntülenebilecek farklı parfüm detayı sayısı
 export const FREE_FAVORITE_LIMIT = 5; // Ücretsiz favori parfüm sayısı
+export const FREE_CUSTOM_PERFUME_LIMIT = 3; // Ücretsiz eklenebilecek kişisel (katalog dışı) parfüm sayısı; düzenleme sınırsız
 export const FREE_COLLECTION_LIMIT = 5; // Ücretsiz oluşturulabilecek koleksiyon sayısı
 export const FREE_COLLECTION_PARFUM_LIMIT = 3; // Koleksiyon başına ücretsiz parfüm sayısı
 // Akşam değerlendirmesi (PerformanceLog) bilinçli olarak SINIRSIZ ve ücretsizdir:

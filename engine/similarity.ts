@@ -78,7 +78,8 @@ export function benzerParfumler(
   const { limit = 8, dahaUygun = false, esik = 0.3 } = opts;
   const baseFiyat = FIYAT_SIRA[base.fiyatAraligi ?? 'orta'];
   return katalog
-    .filter(p => p.id !== base.id)
+    // Kişisel (kullanıcının eklediği) parfümler alternatif olarak önerilmez: kullanıcı zaten sahip, notaları doğrulanmamış
+    .filter(p => p.id !== base.id && !p.ozel)
     .filter(p => !dahaUygun || FIYAT_SIRA[p.fiyatAraligi ?? 'orta'] < baseFiyat)
     .map(p => {
       const { skor, ortakNotalar } = benzerlik(base, p);

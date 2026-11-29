@@ -138,6 +138,8 @@ export interface Parfum {
   dogrulandi?: boolean;
   /** Doğrulama kaynağı (markanın resmi ürün sayfası) */
   kaynak?: string | null;
+  /** Kullanıcının kendi eklediği parfüm (engine/custom-perfume.ts): kimliği "u" önekli, doğrulanmamış, önerilmez */
+  ozel?: boolean;
   phUyumu: ParfumPHUyumu;
   notaKalicilik: {
     ust: NotaKalicilikMod;

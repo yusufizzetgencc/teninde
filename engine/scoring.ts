@@ -312,7 +312,8 @@ export const getRecommendationsPure = (
   // Kullanıcının zaten denediği (sevdiği/sevmediği) parfümler yeni öneri olarak tekrar gösterilmez
   const denenmis = new Set([...(preferences.sevilenParfumler ?? []), ...(preferences.sevilmeyenParfumler ?? [])]);
   const skorlar = parfumler
-    .filter(pf => cinsiyetUygunMu(pf, preferences) && !denenmis.has(pf.id))
+    // Kişisel parfümler yeni öneri olarak önerilmez (kullanıcı zaten sahip; benzerlik/öğrenmede yine kullanılır)
+    .filter(pf => !pf.ozel && cinsiyetUygunMu(pf, preferences) && !denenmis.has(pf.id))
     .map(pf => skorlaParfum(pf, preferences, ph, zevk))
     .sort((a, b) => b.score - a.score);
 

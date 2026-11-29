@@ -1,14 +1,17 @@
 /**
- * Aranabilir parfüm seçici (günün kokusu, karşılaştırma, katmanlama, günlük...).
- * Favoriler en üstte listelenir.
+ * Aranabilir parfüm seçici (günün kokusu, karşılaştırma, katmanlama, günlük, dolap...).
+ * Favoriler en üstte listelenir. Arama yapılınca listenin sonunda "Bulamadınız mı? Kendiniz ekleyin" çıkar:
+ * kullanıcı katalogda olmayan parfümünü ekler (components/custom/CustomPerfumeSheet) ve eklenen parfüm seçilmiş olur.
+ * izinliOzel=false verilirse bu satır gösterilmez (ör. yalnızca katalogdan seçilmesi gereken yerler).
  */
+import { CustomPerfumeSheet } from '@/components/custom/CustomPerfumeSheet';
 import { trLower } from '@/utils/text';
 import { BorderRadius, FontFamilies, Spacing } from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
 import { Parfum } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo, useState } from 'react';
-import { FlatList, Modal, StyleSheet, TextInput, View } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { FlatList, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton, T, useTheme } from './index';
 import { PerfumeRow } from './perfume';
@@ -41,11 +44,21 @@ export function SearchField({ value, onChangeText, placeholder = 'Parfüm, marka
   );
 }
 
-export function PerfumePicker({ visible, onClose, onSelect, title = 'Parfüm seçin', excludeIds = [] }: { visible: boolean; onClose: () => void; onSelect: (p: Parfum) => void; title?: string; excludeIds?: string[] }) {
+export function PerfumePicker({ visible, onClose, onSelect, title = 'Parfüm seçin', excludeIds = [], izinliOzel = true }: { visible: boolean; onClose: () => void; onSelect: (p: Parfum) => void; title?: string; excludeIds?: string[]; izinliOzel?: boolean }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { parfumler, favorites } = useApp();
   const [q, setQ] = useState('');
+  const [ekleAcik, setEkleAcik] = useState(false);
+  // Eklenen parfüm, ekleme penceresi TAMAMEN kapandıktan sonra seçilir: iOS'ta üç pencere (ekleme, seçici, ardından
+  // açılacak dolap ayrıntısı) aynı anda kapanıp açılırsa boş beyaz bir pencere kalıyordu.
+  const bekleyen = useRef<Parfum | null>(null);
+  const bekleyeniSec = () => {
+    const p = bekleyen.current;
+    bekleyen.current = null;
+    if (!p) return;
+    onSelect(p); setQ(''); onClose();
+  };
 
   const data = useMemo(() => {
     const list = parfumler.filter(p => !excludeIds.includes(p.id) && matchesQuery(p, q));
@@ -67,7 +80,16 @@ export function PerfumePicker({ visible, onClose, onSelect, title = 'Parfüm se�
           keyExtractor={p => p.id}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}
-          ListEmptyComponent={<T variant="body" color="muted" align="center" style={{ marginTop: Spacing['2xl'] }}>Sonuç bulunamadı.</T>}
+          ListEmptyComponent={<T variant="body" color="muted" align="center" style={{ marginTop: Spacing['2xl'] }}>{q ? 'Katalogda bulunamadı.' : 'Sonuç bulunamadı.'}</T>}
+          ListFooterComponent={izinliOzel && q.trim().length >= 2 ? (
+            <Pressable onPress={() => setEkleAcik(true)} style={({ pressed }) => [styles.ekle, { borderColor: c.accent, opacity: pressed ? 0.8 : 1 }]} accessibilityRole="button">
+              <Ionicons name="add-circle-outline" size={22} color={c.accent} />
+              <View style={{ flex: 1 }}>
+                <T variant="bodyStrong" color="accent">Bulamadınız mı? Kendiniz ekleyin</T>
+                <T variant="small" color="muted">“{q.trim()}” dolabınıza, günlüğünüze, her yere eklenir.</T>
+              </View>
+            </Pressable>
+          ) : null}
           renderItem={({ item }) => (
             <PerfumeRow
               parfum={item}
@@ -77,12 +99,20 @@ export function PerfumePicker({ visible, onClose, onSelect, title = 'Parfüm se�
           )}
         />
       </View>
+      <CustomPerfumeSheet
+        visible={ekleAcik}
+        onClose={() => setEkleAcik(false)}
+        baslangicIsim={q}
+        onSaved={p => { bekleyen.current = p; setEkleAcik(false); if (Platform.OS !== 'ios') setTimeout(bekleyeniSec, 350); }}
+        onDismiss={bekleyeniSec}
+      />
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', paddingLeft: Spacing.lg, paddingRight: Spacing.sm, paddingTop: Spacing.lg, paddingBottom: Spacing.md },
+  ekle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginTop: Spacing.lg, padding: Spacing.base, borderRadius: BorderRadius.md, borderWidth: 1, borderStyle: 'dashed' },
   search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, height: 46, paddingHorizontal: Spacing.md, borderRadius: BorderRadius.md, borderWidth: StyleSheet.hairlineWidth },
   searchInput: { flex: 1, fontFamily: FontFamilies.regular, fontSize: 15, height: '100%' },
 });
