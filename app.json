@@ -11,7 +11,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.teninde.app",
-      "buildNumber": "4",
+      "buildNumber": "5",
       "infoPlist": {
         "NSUserTrackingUsageDescription": "Teninde, size özel içerik ve deneyim sunabilmek için bu izne ihtiyaç duyar. Verileriniz güvende tutulur ve üçüncü taraflarla paylaşılmaz.",
         "NSLocationWhenInUseUsageDescription": "Teninde, bulunduğunuz bölgenin hava durumuna ve mevsime en uygun parfüm önerilerini sunabilmek için konum verinize ihtiyaç duyar.",
