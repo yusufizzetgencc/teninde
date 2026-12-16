@@ -9,13 +9,11 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.teninde.app",
-      "buildNumber": "5",
+      "buildNumber": "7",
       "infoPlist": {
-        "NSUserTrackingUsageDescription": "Teninde, size özel içerik ve deneyim sunabilmek için bu izne ihtiyaç duyar. Verileriniz güvende tutulur ve üçüncü taraflarla paylaşılmaz.",
-        "NSLocationWhenInUseUsageDescription": "Teninde, bulunduğunuz bölgenin hava durumuna ve mevsime en uygun parfüm önerilerini sunabilmek için konum verinize ihtiyaç duyar.",
-        "NSLocationAlwaysUsageDescription": "Teninde, bulunduğunuz bölgenin hava durumuna ve mevsime en uygun parfüm önerilerini sunabilmek için konum verinize ihtiyaç duyar.",
+        "NSUserTrackingUsageDescription": "İzin verirseniz ücretsiz sürümdeki reklamlar ilgi alanlarınıza göre seçilir. İzin vermezseniz reklamlar yine görünür ama kişiselleştirilmez; uygulamanın tüm özellikleri aynı şekilde çalışır.",
         "GADApplicationIdentifier": "ca-app-pub-1731461024871182~9770094099",
         "ITSAppUsesNonExemptEncryption": false
       },
@@ -64,6 +62,15 @@
         }
       ],
       "expo-tracking-transparency",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Teninde, bulunduğunuz yerin hava durumuna göre parfüm önerebilmek için yaklaşık konumunuzu kullanır. Konumunuz saklanmaz.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "isIosBackgroundLocationEnabled": false
+        }
+      ],
       "expo-font",
       "expo-web-browser",
       "expo-asset",
