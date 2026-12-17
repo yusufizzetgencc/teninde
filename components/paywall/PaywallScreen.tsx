@@ -1,29 +1,20 @@
 /**
- * Auram - Paywall Ekranı
- * Haftalık/aylık/yıllık paketleri gösterir, RevenueCat üzerinden satın alma yapar.
- * Fiyat/deneme bilgisi Store'dan (App Store Connect / Play Console) geldiği için
- * burada hiçbir rakam sabitlenmez — her şey `pkg.product` üzerinden okunur.
+ * TENİNDE — Premium ödeme ekranı
+ * Fiyat/deneme bilgisi mağazadan gelir; burada hiçbir rakam sabitlenmez.
+ * Paketler yüklenemezse (mağaza yapılandırması eksik vb.) boş ekran yerine açıklama + tekrar dene gösterilir.
  */
-
-import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Linking,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-
-import { Button, Card } from '@/components/ui';
-import { Colors, BorderRadius, FontSizes, FontWeights, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { Button, IconButton, T, useTheme } from '@/components/kit';
+import { Monogram } from '@/components/kit/brand';
+import { LEGAL } from '@/constants/legal';
+import { BorderRadius, Spacing } from '@/constants/theme';
 import { useSubscription } from '@/context/SubscriptionContext';
+import { track } from '@/services/analytics';
+import { scheduleTrialReminder } from '@/services/notifications';
+import { hapticLight } from '@/utils/haptics';
+import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface PaywallScreenProps {
   visible: boolean;
@@ -33,200 +24,211 @@ interface PaywallScreenProps {
   subtitle?: string;
 }
 
-// Premium'a geçince kilidi açılan özellikler — tüm paywall tetikleyicilerinde
-// tutarlı şekilde gösterilir, kullanıcı neye para verdiğini her seferinde görür.
-const PREMIUM_BENEFITS: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
-  { icon: 'sparkles', text: 'Tüm parfüm önerilerini ve "neden bu parfüm" gerekçelerini gör' },
-  { icon: 'flask', text: 'Sınırsız parfüm detayı ve pH analizi incele' },
-  { icon: 'heart', text: 'Sınırsız favori ekle' },
-  { icon: 'folder-open', text: 'Sınırsız koleksiyon oluştur, her birine sınırsız parfüm ekle' },
-  { icon: 'git-compare', text: 'Sınırsız parfüm karşılaştırması yap' },
-  { icon: 'layers', text: 'Katmanlama, Hediye Asistanı, Mood Tracker, Takvim, Günlük ve Şans Çarkı\'nı kullan' },
-  { icon: 'play-skip-forward', text: 'Reklamsız, kesintisiz deneyim' },
+export const PREMIUM_BENEFITS: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
+  { icon: 'sparkles-outline', text: 'Tüm eşleşmeler ve "neden bu parfüm" gerekçeleri' },
+  { icon: 'chatbubble-ellipses-outline', text: 'Sınırsız Koku Danışmanı' },
+  { icon: 'file-tray-stacked-outline', text: 'Dolap analizi ve "sıradaki alımınız" önerisi' },
+  { icon: 'analytics-outline', text: 'Aylık koku raporu, ten tespitleri ve hikâye kartı' },
+  { icon: 'search-outline', text: 'Sınırsız parfüm detayı, benzer parfüm ve karşılaştırma' },
+  { icon: 'calendar-outline', text: 'Koku Günlüğü: takvim, ay özeti ve en uzun kalanlar' },
+  { icon: 'layers-outline', text: 'Katmanlama, Hediye Asistanı, Ruh Hali ve rastgele seçim' },
+  { icon: 'albums-outline', text: 'Sınırsız favori ve koleksiyon' },
+  { icon: 'eye-off-outline', text: 'Reklamsız deneyim' },
 ];
+
+const BIRIM: Record<string, [string, number]> = { DAY: ['gün', 1], WEEK: ['hafta', 7], MONTH: ['ay', 30], YEAR: ['yıl', 365] };
+const YENILEME: Record<string, string> = { WEEKLY: 'hafta', MONTHLY: 'ay', ANNUAL: 'yıl', THREE_MONTH: '3 ay', SIX_MONTH: '6 ay' };
+
+/** Paketin ücretsiz deneme süresi (gün) — yalnızca fiyatı 0 olan giriş teklifi deneme sayılır */
+function denemeGunu(pkg: any): number | null {
+  const intro = pkg?.product?.introPrice;
+  if (!intro || intro.price !== 0) return null;
+  const b = BIRIM[intro.periodUnit];
+  return b ? b[1] * (intro.periodNumberOfUnits ?? 1) : null;
+}
+
+function denemeEtiketi(pkg: any): string | null {
+  const intro = pkg?.product?.introPrice;
+  if (!intro) return null;
+  const b = BIRIM[intro.periodUnit]?.[0] ?? 'dönem';
+  if (intro.price === 0) return `${intro.periodNumberOfUnits} ${b} ücretsiz deneme`;
+  return `İlk ${intro.periodNumberOfUnits * (intro.cycles || 1)} ${b} ${intro.priceString}`;
+}
+
+const PERIOD: Record<string, string> = { WEEKLY: 'Haftalık', MONTHLY: 'Aylık', ANNUAL: 'Yıllık', THREE_MONTH: '3 Aylık', SIX_MONTH: '6 Aylık', LIFETIME: 'Ömür boyu' };
 
 export function PaywallScreen({
   visible,
   onClose,
   onPurchaseSuccess,
-  title = "Koku DNA'nın Tamamını Keşfet",
-  subtitle = 'Tüm eşleşmelerini, gerekçelerini ve premium modülleri aç.',
+  title = 'Teninde Premium',
+  subtitle = 'Ten profilinizin tüm potansiyelini açın.',
 }: PaywallScreenProps) {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const { offerings, purchase, restore, refreshOfferings } = useSubscription();
-
-  const [selectedPackage, setSelectedPackage] = useState<any | null>(null);
+  const c = useTheme();
+  const insets = useSafeAreaInsets();
+  const { offerings, offeringsStatus, purchase, restore, refreshOfferings } = useSubscription();
+  const [selected, setSelected] = useState<any | null>(null);
   const [purchasing, setPurchasing] = useState(false);
   const [restoring, setRestoring] = useState(false);
-  const [fetchingOfferings, setFetchingOfferings] = useState(false);
 
   useEffect(() => {
-    if (!visible) return;
-    let cancelled = false;
-    setFetchingOfferings(true);
-    refreshOfferings().finally(() => {
-      if (!cancelled) setFetchingOfferings(false);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [visible, refreshOfferings]);
+    if (visible) { refreshOfferings(); track('paywall_shown', { baglam: title }); }
+  }, [visible, refreshOfferings, title]);
 
+  const packages: any[] = useMemo(() => offerings?.availablePackages ?? [], [offerings]);
   useEffect(() => {
-    const packages = offerings?.availablePackages ?? [];
-    if (packages.length > 0 && !selectedPackage) {
-      // Varsayılan seçim: aylık paket varsa o, yoksa ilk paket
-      const monthly = packages.find((p: any) => p.packageType === 'MONTHLY');
-      setSelectedPackage(monthly ?? packages[0]);
-    }
-  }, [offerings, selectedPackage]);
+    if (packages.length && !selected) setSelected(packages.find(p => p.packageType === 'ANNUAL') ?? packages.find(p => p.packageType === 'MONTHLY') ?? packages[0]);
+  }, [packages, selected]);
 
-  const packages = offerings?.availablePackages ?? [];
-
-  const handlePurchase = async () => {
-    if (!selectedPackage) return;
+  const buy = async () => {
+    if (!selected) return;
     setPurchasing(true);
+    const gun = denemeGunu(selected);
+    track('purchase_started', { paket: selected.packageType, deneme: !!gun });
     try {
-      const result = await purchase(selectedPackage);
-      if (result.success) {
+      const r = await purchase(selected);
+      if (r.success) {
+        track('purchase_completed', { paket: selected.packageType, deneme: !!gun });
+        if (gun && gun >= 3) scheduleTrialReminder(gun).catch(() => {});
         onPurchaseSuccess?.();
         onClose();
-      } else if (!result.cancelled) {
-        Alert.alert('Bir Sorun Oluştu', result.error || 'Satın alma tamamlanamadı. Lütfen daha sonra tekrar deneyin.');
-      }
-    } catch (error) {
-      Alert.alert('Bir Sorun Oluştu', 'Satın alma tamamlanamadı. Lütfen daha sonra tekrar deneyin.');
+        if (gun) Alert.alert('Denemeniz başladı', `${gun} gün boyunca tüm Premium özellikler açık.${gun >= 3 ? ' Deneme bitmeden 2 gün önce size hatırlatacağız.' : ''}`);
+      } else if (r.cancelled) track('purchase_cancelled', { paket: selected.packageType });
+      else Alert.alert('Satın alma tamamlanamadı', r.error || 'Lütfen daha sonra tekrar deneyin.');
     } finally {
       setPurchasing(false);
     }
   };
 
-  const handleRestore = async () => {
+  const doRestore = async () => {
     setRestoring(true);
-    const success = await restore();
+    const ok = await restore();
     setRestoring(false);
+    track('purchase_restored', { basarili: ok });
+    if (ok) { Alert.alert('Geri yüklendi', 'Premium erişiminiz aktif.'); onPurchaseSuccess?.(); onClose(); }
+    else Alert.alert('Bulunamadı', 'Geri yüklenecek aktif bir abonelik bulunamadı.');
+  };
 
-    if (success) {
-      Alert.alert('Satın Alımlar Geri Yüklendi', 'Premium erişimin aktif edildi.');
-      onPurchaseSuccess?.();
-      onClose();
-    } else {
-      Alert.alert('Bulunamadı', 'Geri yüklenecek aktif bir abonelik bulunamadı.');
+  const gun = denemeGunu(selected);
+
+  const renderPlans = () => {
+    if (offeringsStatus === 'loading' && packages.length === 0) {
+      return <ActivityIndicator color={c.accent} style={{ marginVertical: Spacing['2xl'] }} />;
     }
+    if (packages.length === 0) {
+      const msg = offeringsStatus === 'unavailable'
+        ? 'Abonelikler bu sürümde kullanılamıyor.'
+        : offeringsStatus === 'network'
+          ? 'Abonelik paketleri yüklenemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.'
+          : 'Abonelik seçenekleri şu an sunulamıyor. Lütfen biraz sonra tekrar deneyin.';
+      return (
+        <View style={[styles.notice, { backgroundColor: c.surfaceAlt }]}>
+          <Ionicons name={offeringsStatus === 'network' ? 'cloud-offline-outline' : 'time-outline'} size={20} color={c.inkMuted} />
+          <T variant="small" color="muted" style={{ flex: 1 }}>{msg}</T>
+          {offeringsStatus !== 'unavailable' ? <T variant="smallStrong" color="accent" onPress={refreshOfferings}>Tekrar dene</T> : null}
+        </View>
+      );
+    }
+    return (
+      <View style={{ gap: Spacing.sm }}>
+        {packages.map(pkg => {
+          const on = selected?.identifier === pkg.identifier;
+          const intro = denemeEtiketi(pkg);
+          const aylik = pkg.packageType === 'ANNUAL' ? pkg.product?.pricePerMonthString : null;
+          const best = pkg.packageType === 'ANNUAL';
+          return (
+            <Pressable
+              key={pkg.identifier}
+              onPress={() => { hapticLight(); setSelected(pkg); }}
+              style={[styles.plan, { borderColor: on ? c.accent : c.border, backgroundColor: on ? c.accentSoft : c.surface }]}
+            >
+              <View style={[styles.radio, { borderColor: on ? c.accent : c.border }]}>
+                {on ? <View style={[styles.radioDot, { backgroundColor: c.accent }]} /> : null}
+              </View>
+              <View style={{ flex: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <T variant="bodyStrong">{PERIOD[pkg.packageType] ?? pkg.product?.title ?? pkg.identifier}</T>
+                  {best ? <View style={[styles.best, { backgroundColor: c.accent }]}><T variant="overline" color="onAccent" style={{ fontSize: 9 }}>En avantajlı</T></View> : null}
+                </View>
+                {intro ? <T variant="small" color="accent">{intro}</T> : null}
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <T variant="h3">{pkg.product?.priceString ?? ''}</T>
+                {aylik ? <T variant="small" color="muted">aylık {aylik}</T> : null}
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={[styles.overlay, { backgroundColor: colors.overlay }]}>
-        <View style={[styles.sheet, { backgroundColor: colors.background }]}>
-          <View style={styles.header}>
-            <Pressable onPress={onClose} hitSlop={12} style={styles.closeButton}>
-              <Ionicons name="close" size={24} color={colors.text} />
-            </Pressable>
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: c.bg }}>
+        <View style={styles.topBar}>
+          <IconButton name="close" onPress={onClose} accessibilityLabel="Kapat" />
+        </View>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: Spacing.xl, paddingBottom: Spacing.xl }}>
+          <Monogram size={56} />
+          <T variant="h1" style={{ marginTop: Spacing.lg }}>{title}</T>
+          <T variant="body" color="muted" style={{ marginTop: Spacing.sm }}>{subtitle}</T>
+
+          <View style={{ marginTop: Spacing.xl, gap: Spacing.md }}>
+            {PREMIUM_BENEFITS.map(b => (
+              <View key={b.text} style={styles.benefit}>
+                <Ionicons name={b.icon} size={18} color={c.accent} />
+                <T variant="body" style={{ flex: 1 }}>{b.text}</T>
+              </View>
+            ))}
           </View>
 
-          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-            <LinearGradient colors={['#9D4EDD', '#7B2CBF']} style={styles.iconBadge}>
-              <Ionicons name="sparkles" size={32} color="#FFF" />
-            </LinearGradient>
+          <View style={{ marginTop: Spacing['2xl'] }}>{renderPlans()}</View>
 
-            <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-            <Text style={[styles.subtitle, { color: colors.textMuted }]}>{subtitle}</Text>
-
-            <View style={styles.benefitsList}>
-              {PREMIUM_BENEFITS.map((benefit) => (
-                <View key={benefit.text} style={styles.benefitRow}>
-                  <View style={[styles.benefitIcon, { backgroundColor: colors.tint + '15' }]}>
-                    <Ionicons name={benefit.icon} size={16} color={colors.tint} />
+          {gun ? (
+            <View style={[styles.timeline, { borderColor: c.border }]}>
+              <T variant="overline" color="subtle">Deneme nasıl işler?</T>
+              {[
+                { icon: 'lock-open-outline' as const, baslik: 'Bugün', metin: 'Tüm Premium özellikler açılır. Ücret alınmaz.' },
+                ...(gun >= 3 ? [{ icon: 'notifications-outline' as const, baslik: `${gun - 2}. gün`, metin: 'Denemenin bitmesine 2 gün kala size hatırlatırız.' }] : []),
+                { icon: 'card-outline' as const, baslik: `${gun}. gün`, metin: `İptal etmediyseniz abonelik ${selected?.product?.priceString ?? ''} ile başlar.` },
+              ].map((a, i, arr) => (
+                <View key={a.baslik} style={styles.step}>
+                  <View style={{ alignItems: 'center' }}>
+                    <View style={[styles.stepDot, { backgroundColor: i === 0 ? c.accent : c.surfaceAlt, borderColor: c.border }]}>
+                      <Ionicons name={a.icon} size={14} color={i === 0 ? c.onAccent : c.inkMuted} />
+                    </View>
+                    {i < arr.length - 1 ? <View style={[styles.stepLine, { backgroundColor: c.border }]} /> : null}
                   </View>
-                  <Text style={[styles.benefitText, { color: colors.text }]}>{benefit.text}</Text>
+                  <View style={{ flex: 1, paddingBottom: Spacing.md }}>
+                    <T variant="smallStrong">{a.baslik}</T>
+                    <T variant="small" color="muted">{a.metin}</T>
+                  </View>
                 </View>
               ))}
             </View>
+          ) : null}
+        </ScrollView>
 
-            {fetchingOfferings ? (
-              <View style={styles.loadingBox}>
-                <ActivityIndicator color={colors.tint} />
-                <Text style={[styles.loadingText, { color: colors.textMuted }]}>
-                  Paketler yükleniyor...
-                </Text>
-              </View>
-            ) : packages.length === 0 ? (
-              <View style={styles.loadingBox}>
-                <Ionicons name="cloud-offline-outline" size={32} color={colors.textMuted} />
-                <Text style={[styles.loadingText, { color: colors.textMuted, textAlign: 'center' }]}>
-                  Paketler şu anda yüklenemedi. Lütfen internet bağlantını kontrol edip tekrar dene.
-                </Text>
-                <Pressable onPress={() => refreshOfferings()} style={{ marginTop: Spacing.md }}>
-                  <Text style={{ color: colors.tint, fontWeight: FontWeights.semiBold }}>Tekrar Dene</Text>
-                </Pressable>
-              </View>
-            ) : (
-              <View style={styles.packagesContainer}>
-                {packages.map((pkg: any) => {
-                  const selected = selectedPackage?.identifier === pkg.identifier;
-                  return (
-                    <Card
-                      key={pkg.identifier}
-                      onPress={() => setSelectedPackage(pkg)}
-                      selected={selected}
-                      variant="elevated"
-                      style={styles.packageCard}
-                    >
-                      <View style={styles.packageRow}>
-                        <View style={styles.packageInfo}>
-                          <Text style={[styles.packageTitle, { color: colors.text }]}>
-                            {pkg.product?.title ?? 'Auram Premium'}
-                          </Text>
-                          <Text style={[styles.packagePrice, { color: colors.textMuted }]}>
-                            {pkg.product?.priceString ?? ''}
-                          </Text>
-                        </View>
-                        <View
-                          style={[
-                            styles.radio,
-                            {
-                              borderColor: selected ? colors.tint : colors.border,
-                              backgroundColor: selected ? colors.tint : 'transparent',
-                            },
-                          ]}
-                        >
-                          {selected && <Ionicons name="checkmark" size={14} color="#FFF" />}
-                        </View>
-                      </View>
-                    </Card>
-                  );
-                })}
-              </View>
-            )}
-
-            <Button
-              title={purchasing ? 'İşleniyor...' : 'Devam Et'}
-              onPress={handlePurchase}
-              disabled={!selectedPackage || purchasing}
-              loading={purchasing}
-              fullWidth
-              size="lg"
-              style={styles.ctaButton}
-            />
-
-            <Pressable onPress={handleRestore} disabled={restoring} style={styles.restoreButton}>
-              <Text style={[styles.restoreText, { color: colors.tint }]}>
-                {restoring ? 'Geri yükleniyor...' : 'Satın Alımları Geri Yükle'}
-              </Text>
-            </Pressable>
-
-            <View style={styles.legalRow}>
-              <Pressable onPress={() => Linking.openURL('https://auram.app/terms')}>
-                <Text style={[styles.legalText, { color: colors.textMuted }]}>Kullanım Koşulları</Text>
-              </Pressable>
-              <Text style={[styles.legalText, { color: colors.textMuted }]}>·</Text>
-              <Pressable onPress={() => Linking.openURL('https://auram.app/privacy')}>
-                <Text style={[styles.legalText, { color: colors.textMuted }]}>Gizlilik Politikası</Text>
-              </Pressable>
-            </View>
-          </ScrollView>
+        <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.md, borderTopColor: c.border }]}>
+          <Button label={gun ? `${gun} gün ücretsiz dene` : 'Devam et'} variant="accent" onPress={buy} loading={purchasing} disabled={!selected} />
+          {selected ? (
+            <T variant="small" color="muted" align="center">
+              {gun
+                ? `Deneme bitince ${selected.product?.priceString ?? ''} / ${YENILEME[selected.packageType] ?? 'dönem'}. İstediğiniz an iptal edebilirsiniz.`
+                : `${selected.product?.priceString ?? ''} / ${YENILEME[selected.packageType] ?? 'dönem'} · İstediğiniz an iptal edebilirsiniz.`}
+            </T>
+          ) : null}
+          <View style={styles.legal}>
+            <T variant="small" color="muted" onPress={doRestore}>{restoring ? 'Geri yükleniyor…' : 'Satın alımları geri yükle'}</T>
+            <T variant="small" color="subtle">·</T>
+            <T variant="small" color="muted" onPress={() => Linking.openURL(LEGAL.terms)}>Koşullar</T>
+            <T variant="small" color="subtle">·</T>
+            <T variant="small" color="muted" onPress={() => Linking.openURL(LEGAL.privacy)}>Gizlilik</T>
+          </View>
+          <T variant="small" color="subtle" align="center" style={{ fontSize: 11, lineHeight: 15 }}>
+            Abonelik, dönem bitmeden en az 24 saat önce iptal edilmezse otomatik yenilenir. Ayarlar &gt; Apple Kimliği &gt; Abonelikler üzerinden yönetebilirsiniz.
+          </T>
         </View>
       </View>
     </Modal>
@@ -234,126 +236,17 @@ export function PaywallScreen({
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: BorderRadius['3xl'],
-    borderTopRightRadius: BorderRadius['3xl'],
-    maxHeight: '90%',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    padding: Spacing.base,
-  },
-  closeButton: {
-    padding: Spacing.xs,
-  },
-  content: {
-    paddingHorizontal: Spacing.xl,
-    paddingBottom: Spacing['2xl'],
-    alignItems: 'center',
-  },
-  iconBadge: {
-    width: 72,
-    height: 72,
-    borderRadius: BorderRadius.xl,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: Spacing.lg,
-  },
-  title: {
-    fontSize: FontSizes.xl,
-    fontWeight: FontWeights.bold,
-    textAlign: 'center',
-    marginBottom: Spacing.xs,
-  },
-  subtitle: {
-    fontSize: FontSizes.base,
-    textAlign: 'center',
-    marginBottom: Spacing.xl,
-  },
-  benefitsList: {
-    width: '100%',
-    marginBottom: Spacing.xl,
-    gap: Spacing.md,
-  },
-  benefitRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  benefitIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: BorderRadius.md,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  benefitText: {
-    flex: 1,
-    fontSize: FontSizes.sm,
-    lineHeight: 20,
-  },
-  loadingBox: {
-    paddingVertical: Spacing['2xl'],
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: Spacing.sm,
-    fontSize: FontSizes.sm,
-  },
-  packagesContainer: {
-    width: '100%',
-    marginBottom: Spacing.lg,
-  },
-  packageCard: {
-    marginBottom: Spacing.md,
-  },
-  packageRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  packageInfo: {
-    flex: 1,
-  },
-  packageTitle: {
-    fontSize: FontSizes.md,
-    fontWeight: FontWeights.semiBold,
-    marginBottom: 2,
-  },
-  packagePrice: {
-    fontSize: FontSizes.sm,
-  },
-  radio: {
-    width: 24,
-    height: 24,
-    borderRadius: BorderRadius.full,
-    borderWidth: 2,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  ctaButton: {
-    width: '100%',
-    marginTop: Spacing.sm,
-  },
-  restoreButton: {
-    marginTop: Spacing.lg,
-    padding: Spacing.xs,
-  },
-  restoreText: {
-    fontSize: FontSizes.sm,
-    fontWeight: FontWeights.medium,
-  },
-  legalRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    marginTop: Spacing.lg,
-  },
-  legalText: {
-    fontSize: FontSizes.xs,
-  },
+  topBar: { flexDirection: 'row', justifyContent: 'flex-end', padding: Spacing.sm },
+  benefit: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.lg, borderRadius: BorderRadius.md },
+  plan: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  radioDot: { width: 10, height: 10, borderRadius: 5 },
+  timeline: { marginTop: Spacing.xl, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: StyleSheet.hairlineWidth, gap: Spacing.md },
+  step: { flexDirection: 'row', gap: Spacing.md },
+  stepDot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  stepLine: { width: 1, flex: 1, marginTop: 2 },
+  best: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: BorderRadius.sm },
+  footer: { paddingHorizontal: Spacing.xl, paddingTop: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth, gap: Spacing.md },
+  legal: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.sm },
 });

@@ -42,3 +42,10 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Derleme çıktıları
+*.ipa
+ios-build.log
+
+# Xcode arşiv/dışa aktarma çıktıları (TestFlight)
+/build
